@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Tudkum ตัดคำ for Figma, Bridge mode.
-//   node tudkum.mjs [sel|flow|page|'Figma link'] ['Section name'] [restore] [dry] [mcp] ['@part of a file name']
+// Word break ตัดคำ for Figma, Bridge mode.
+//   node word-break.mjs [sel|flow|page|'Figma link'] ['Section name'] [restore] [dry] [mcp] ['@part of a file name']
 // Starts the figma-console server already installed on this Mac as a child process. The Figma Desktop
 // Bridge plugin finds it within seconds, and layer text travels between Figma and this script only, so
 // none of it reaches the model. Prints one line and exits 0.
@@ -11,7 +11,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import net from 'node:net';
 import { selfTest } from './breaks.mjs';
-import { tudkum, parse, findCode, target } from './engine.mjs';
+import { wordBreak, parse, findCode, target } from './engine.mjs';
 
 const WAIT = 25000;     // ms to wait for the first Bridge
 const SETTLE = 12000;   // a Bridge that already serves another session looks for new servers every 10 s
@@ -58,7 +58,7 @@ async function main() {
   // MCP mode: hand Claude the code for the Figma connector, for a file the Bridge is not open in.
   const handoff = () => {
     if (dry) return finish('dry ใช้ได้เฉพาะตอนไฟล์เปิด Desktop Bridge อยู่ · ไม่ได้เขียนอะไร');
-    const out = execFileSync(process.execPath, [fileURLToPath(new URL('./tk.mjs', import.meta.url)), 'code', link].concat(restore ? ['restore'] : []), { encoding: 'utf8' }).trim();
+    const out = execFileSync(process.execPath, [fileURLToPath(new URL('./mcp.mjs', import.meta.url)), 'code', link].concat(restore ? ['restore'] : []), { encoding: 'utf8' }).trim();
     finish(out.startsWith('ตอบ: ') ? out.slice(5) : `MCP mode\n${out}`);
   };
   if (mcp) return handoff();
@@ -68,7 +68,7 @@ async function main() {
   if (used >= 10) return finish('พอร์ตของ Desktop Bridge ถูกใช้ครบ 10 ช่อง · ปิด Claude session ที่ไม่ใช้แล้วสั่งใหม่');
 
   // The server rewrites ~/.figma-console-mcp/plugin when it starts. A throwaway home keeps the real one as it is.
-  home = mkdtempSync(join(tmpdir(), 'tudkum-'));
+  home = mkdtempSync(join(tmpdir(), 'word-break-'));
   child = spawn(process.execPath, [file], { stdio: ['pipe', 'pipe', 'ignore'], env: { ...process.env, HOME: home } });
   let buf = '', seq = 0, dead = '';
   const waiting = new Map();
@@ -98,7 +98,7 @@ async function main() {
     try { return JSON.parse(text); } catch { throw new Error(text.slice(0, 200)); }
   };
 
-  await rpc('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'tudkum-skill', version: '1' } });
+  await rpc('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'word-break-skill', version: '1' } });
   send({ jsonrpc: '2.0', method: 'notifications/initialized' });
 
   const exec = async (code, timeout, fileKey) => {
@@ -136,7 +136,7 @@ async function main() {
     return finish(`เปิด Desktop Bridge อยู่ ${pick.length} ไฟล์ (${names(pick)}) · บอกชื่อไฟล์ที่จะตัดคำ · ไม่ได้เขียนอะไร`);
   }
   const run = (code, timeout) => exec(code, timeout, pick[0].fileKey);
-  finish(await tudkum(args, run, Date.now, to ? [to.id] : null));
+  finish(await wordBreak(args, run, Date.now, to ? [to.id] : null));
 }
 
 setTimeout(() => finish('ตัดคำไม่สำเร็จ: ใช้เวลานานเกินไป · สั่ง dry เพื่อดูว่าเหลือเท่าไร'), 112000);

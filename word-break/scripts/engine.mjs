@@ -1,4 +1,4 @@
-// Tudkum skill engine, shared by the skill's two modes: Bridge mode (tudkum.mjs) and MCP mode (tk.mjs).
+// Word break skill engine, shared by the skill's two modes: Bridge mode (word-break.mjs) and MCP mode (mcp.mjs).
 //
 // The functions above "Node side" are sent to Figma as text (Function.toString) and run in a plugin sandbox
 // that has no Intl, which is why break points are found here in Node. They are ES2017, use no outer
@@ -87,8 +87,13 @@ function writeLib(figma, S) {
   };
   // What the layer held before the skill first broke it. Shared plugin data may be refused (the Figma
   // connector, some instance sublayers); restore then falls back to taking the break characters out.
-  var original = function (n) { try { return n.getSharedPluginData('tudkum', 'original'); } catch (e) { return ''; } };
-  var remember = function (n, v) { try { n.setSharedPluginData('tudkum', 'original', v); } catch (e) {} };
+  // Layers broken before the skill was renamed keep their original under the old key. It is read from
+  // there, and moved to the new key the next time the layer is written.
+  var KEY = 'word_break', OLD = 'tudkum';
+  var get = function (n, ns) { try { return n.getSharedPluginData(ns, 'original'); } catch (e) { return ''; } };
+  var put = function (n, ns, v) { try { n.setSharedPluginData(ns, 'original', v); } catch (e) {} };
+  var original = function (n) { return get(n, KEY) || get(n, OLD); };
+  var remember = function (n, v) { put(n, KEY, v); if (get(n, OLD)) put(n, OLD, ''); };
   return {
     undo: function () { try { figma.commitUndo(); } catch (e) {} },
     // text: the layer without break characters, as it was read. pts: offsets into it, negative for a word joiner.
@@ -97,8 +102,7 @@ function writeLib(figma, S) {
       if (!(await fonts(n))) return 'font';
       if (S.gone(n) || S.strip(n.characters) !== text) return 'changed';
       var cur = n.characters, stored = original(n);
-      if (!stored) remember(n, cur);
-      else if (S.strip(stored) !== text) remember(n, text);
+      remember(n, !stored ? cur : S.strip(stored) !== text ? text : stored);
       unbreak(n);
       for (var k = pts.length - 1; k >= 0; k--) n.insertCharacters(Math.abs(pts[k]), pts[k] < 0 ? S.W : S.Z, 'BEFORE');
       return S.strip(n.characters) === text && n.characters.length === text.length + pts.length ? 'done' : 'failed';
@@ -199,7 +203,7 @@ async function opRestore(figma, job, S, R, Wr) {
   return out;
 }
 
-// Connector, step 1. u: each distinct text once. x: which of them every layer holds. job.n is how tk.mjs
+// Connector, step 1. u: each distinct text once. x: which of them every layer holds. job.n is how mcp.mjs
 // finds this result again. use_figma refuses a return value over 48,000 bytes, so a scope with more text
 // than job.max bytes stops here.
 async function opCollect(figma, job, S, R) {
@@ -211,7 +215,7 @@ async function opCollect(figma, job, S, R) {
     bytes += 4;
   });
   if (bytes > job.max) return { err: 'too much text for one call (' + got.list.length + ' layers), use a link to a smaller part' };
-  return { tk: 1, n: job.n, fk: job.fk, ids: job.ids, file: figma.root.name, label: R.label, skip: got.skip, u: u, x: x };
+  return { wb: 1, n: job.n, fk: job.fk, ids: job.ids, file: figma.root.name, label: R.label, skip: got.skip, u: u, x: x };
 }
 
 // Connector, step 2. job.rows has one entry per layer of the same scan, in the same order, so no ids are
@@ -273,7 +277,7 @@ try {
   };
 } catch {}
 
-// null when the layer already reads the way Tudkum would break it.
+// null when the layer already reads the way the plugin would break it.
 export function plan(chars) {
   if (apply(chars) === chars) return null;
   const text = strip(chars);
@@ -358,7 +362,7 @@ export const findCode = name => build({ name }, opFound, rootsHere, false);
 
 // run(code, timeoutMs) runs code in Figma and resolves with what it returns. Resolves with the line to print.
 // ids: the node ids a Figma link pointed to, in place of a scope word.
-export async function tudkum(argv, run, now = Date.now, ids = null) {
+export async function wordBreak(argv, run, now = Date.now, ids = null) {
   const started = now(), { scope, name, restore, dry } = parse(argv);
   const what = ids ? { ids } : { scope, name }, roots = ids ? rootsById : rootsHere;
   if (restore && dry) return 'dry ใช้กับ restore ไม่ได้ · ไม่ได้เขียนอะไร';

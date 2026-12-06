@@ -7,12 +7,12 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { apply } from './tudkum/scripts/breaks.mjs';
-import { tudkum, parse, target, findCode, encode, collectCode, restoreCode, packed } from './tudkum/scripts/engine.mjs';
+import { apply } from './word-break/scripts/breaks.mjs';
+import { wordBreak, parse, target, findCode, encode, collectCode, restoreCode, packed } from './word-break/scripts/engine.mjs';
 
 const here = p => fileURLToPath(new URL(p, import.meta.url));
-assert.equal(readFileSync(here('tudkum/scripts/breaks.mjs'), 'utf8'), readFileSync(here('../src/breaks.js'), 'utf8'),
-  'skill/tudkum/scripts/breaks.mjs is a copy of src/breaks.js');
+assert.equal(readFileSync(here('word-break/scripts/breaks.mjs'), 'utf8'), readFileSync(here('../src/breaks.js'), 'utf8'),
+  'skill/word-break/scripts/breaks.mjs is a copy of src/breaks.js');
 
 const Z = String.fromCharCode(8203);
 const TEXTS = {
@@ -99,39 +99,53 @@ assert.deepEqual(parse(['flow', 'Login', '@Banking App']), { scope: 'flow', name
 
 let d = doc();
 d.page.selection = [d.frame];
-assert.equal(await tudkum(['sel', 'dry'], d.run), `จะตัด 5 ข้อความ · ถูกอยู่แล้ว 1${SKIPPED} · ยังไม่ได้เขียนอะไร · Home · Demo file`);
+assert.equal(await wordBreak(['sel', 'dry'], d.run), `จะตัด 5 ข้อความ · ถูกอยู่แล้ว 1${SKIPPED} · ยังไม่ได้เขียนอะไร · Home · Demo file`);
 assert.deepEqual(d.chars(), TEXTS, 'dry writes nothing');
-assert.equal(await tudkum(['sel'], d.run), `ตัดคำแล้ว 5 ข้อความ · ถูกอยู่แล้ว 1${SKIPPED} · Home · Demo file`);
+assert.equal(await wordBreak(['sel'], d.run), `ตัดคำแล้ว 5 ข้อความ · ถูกอยู่แล้ว 1${SKIPPED} · Home · Demo file`);
 assert.deepEqual(d.chars(), broken(), 'only the layers that needed it changed, and they read like the plugin breaks them');
-assert.equal(d.t.plain.getSharedPluginData('tudkum', 'original'), TEXTS.plain);
-assert.equal(d.t.stale.getSharedPluginData('tudkum', 'original'), TEXTS.stale);
+assert.equal(d.t.plain.getSharedPluginData('word_break', 'original'), TEXTS.plain);
+assert.equal(d.t.stale.getSharedPluginData('word_break', 'original'), TEXTS.stale);
 assert.ok(d.figma.undos >= 2, 'the run is closed off in the undo history');
-assert.equal(await tudkum([], d.run), `ตัดคำแล้ว 0 ข้อความ · ถูกอยู่แล้ว 6${SKIPPED} · Home · Demo file`, 'a second run changes nothing');
-assert.equal(await tudkum(['restore'], d.run), `เอาตัวตัดคำออกแล้ว 5 ข้อความ · ข้าม 4 (ซ่อน/ล็อก 1, ผูกตัวแปร 1, ลาว/เขมร ใช้ปลั๊กอินแทน 1, ไม่ได้ตัดด้วย skill นี้ 1) · Home · Demo file`);
+assert.equal(await wordBreak([], d.run), `ตัดคำแล้ว 0 ข้อความ · ถูกอยู่แล้ว 6${SKIPPED} · Home · Demo file`, 'a second run changes nothing');
+assert.equal(await wordBreak(['restore'], d.run), `เอาตัวตัดคำออกแล้ว 5 ข้อความ · ข้าม 4 (ซ่อน/ล็อก 1, ผูกตัวแปร 1, ลาว/เขมร ใช้ปลั๊กอินแทน 1, ไม่ได้ตัดด้วย skill นี้ 1) · Home · Demo file`);
 assert.deepEqual(d.chars(), TEXTS, 'restore brings back what was there, and leaves a layer the skill never broke alone');
-assert.equal(d.t.plain.getSharedPluginData('tudkum', 'original'), '');
-assert.equal(await tudkum(['restore', 'dry'], d.run), 'dry ใช้กับ restore ไม่ได้ · ไม่ได้เขียนอะไร');
+assert.equal(d.t.plain.getSharedPluginData('word_break', 'original'), '');
+assert.equal(await wordBreak(['restore', 'dry'], d.run), 'dry ใช้กับ restore ไม่ได้ · ไม่ได้เขียนอะไร');
 d.t.stale.characters = TEXTS.stale;
-await tudkum([], d.run);
+await wordBreak([], d.run);
 d.t.stale.characters += 'ครับผม';
-await tudkum([], d.run);
-await tudkum(['restore'], d.run);
+await wordBreak([], d.run);
+await wordBreak(['restore'], d.run);
 assert.equal(d.t.stale.characters, 'โอนเงินผ่านพร้อมเพย์ได้ทันทีครับผม', 'restore after an edit leaves no break characters behind');
+// A layer broken before the rename keeps its original under the old key: restore finds it there, and a
+// later write moves it to the new key.
+d = doc();
+d.page.selection = [d.t.plain, d.t.stale];
+d.t.plain.characters = apply(TEXTS.plain);
+d.t.plain.setSharedPluginData('tudkum', 'original', TEXTS.plain);
+d.t.stale.setSharedPluginData('tudkum', 'original', TEXTS.stale);
+await wordBreak(['sel'], d.run);
+assert.equal(d.t.stale.getSharedPluginData('word_break', 'original'), TEXTS.stale, 'a write moves the original to the new key');
+assert.equal(d.t.stale.getSharedPluginData('tudkum', 'original'), '');
+await wordBreak(['restore'], d.run);
+assert.equal(d.t.plain.characters, TEXTS.plain, 'restore reads the old key');
+assert.equal(d.t.stale.characters, TEXTS.stale);
+assert.equal(d.t.plain.getSharedPluginData('tudkum', 'original'), '');
 console.log('bridge mode, selection: ok');
 
 d = doc();
-assert.match(await tudkum(['flow'], d.run), /^ยังไม่ได้เลือกอะไรใน Figma/);
+assert.match(await wordBreak(['flow'], d.run), /^ยังไม่ได้เลือกอะไรใน Figma/);
 d.page.selection = [d.t.other];
-assert.match(await tudkum(['flow'], d.run), /^สิ่งที่เลือกไม่ได้อยู่ใน Section/);
+assert.match(await wordBreak(['flow'], d.run), /^สิ่งที่เลือกไม่ได้อยู่ใน Section/);
 d.page.selection = [d.t.latin];
-assert.equal(await tudkum(['flow'], d.run), `ตัดคำแล้ว 5 ข้อความ · ถูกอยู่แล้ว 1${SKIPPED} · Login · Demo file`);
+assert.equal(await wordBreak(['flow'], d.run), `ตัดคำแล้ว 5 ข้อความ · ถูกอยู่แล้ว 1${SKIPPED} · Login · Demo file`);
 assert.equal(d.t.other.characters, TEXTS.other, 'a layer outside the Section is left alone');
 
 d = doc();
-assert.equal(await tudkum(['flow', 'LOGIN'], d.run), `ตัดคำแล้ว 5 ข้อความ · ถูกอยู่แล้ว 1${SKIPPED} · Login · Demo file`, 'by name, nothing selected');
-assert.equal(await tudkum(['flow', 'nope'], d.run), 'ไม่เจอ Section ชื่อ "nope" ในหน้านี้ · ที่มี: Login | Pay | pay');
-assert.match(await tudkum(['flow', 'pay'], d.run), /^มี Section ชื่อ "pay" มากกว่าหนึ่งอัน/);
-assert.equal(await tudkum(['flow', 'Login', 'restore'], d.run), `เอาตัวตัดคำออกแล้ว 5 ข้อความ · ข้าม 4 (ซ่อน/ล็อก 1, ผูกตัวแปร 1, ลาว/เขมร ใช้ปลั๊กอินแทน 1, ไม่ได้ตัดด้วย skill นี้ 1) · Login · Demo file`);
+assert.equal(await wordBreak(['flow', 'LOGIN'], d.run), `ตัดคำแล้ว 5 ข้อความ · ถูกอยู่แล้ว 1${SKIPPED} · Login · Demo file`, 'by name, nothing selected');
+assert.equal(await wordBreak(['flow', 'nope'], d.run), 'ไม่เจอ Section ชื่อ "nope" ในหน้านี้ · ที่มี: Login | Pay | pay');
+assert.match(await wordBreak(['flow', 'pay'], d.run), /^มี Section ชื่อ "pay" มากกว่าหนึ่งอัน/);
+assert.equal(await wordBreak(['flow', 'Login', 'restore'], d.run), `เอาตัวตัดคำออกแล้ว 5 ข้อความ · ข้าม 4 (ซ่อน/ล็อก 1, ผูกตัวแปร 1, ลาว/เขมร ใช้ปลั๊กอินแทน 1, ไม่ได้ตัดด้วย skill นี้ 1) · Login · Demo file`);
 
 assert.deepEqual(await d.run(findCode('login')), { ok: 1 });
 assert.equal((await d.run(findCode('nope'))).err, 'noname');
@@ -139,17 +153,17 @@ assert.equal((await d.run(findCode('nope'))).err, 'noname');
 // A Figma link in Bridge mode: the node the link points to, whatever is selected.
 d = doc();
 d.page.selection = [d.t.other];
-assert.equal(await tudkum([URL1], d.run, Date.now, [d.login.id]), `ตัดคำแล้ว 5 ข้อความ · ถูกอยู่แล้ว 1${SKIPPED} · Login · Demo file`);
+assert.equal(await wordBreak([URL1], d.run, Date.now, [d.login.id]), `ตัดคำแล้ว 5 ข้อความ · ถูกอยู่แล้ว 1${SKIPPED} · Login · Demo file`);
 assert.equal(d.t.other.characters, TEXTS.other);
-assert.match(await tudkum([URL1, 'restore'], d.run, Date.now, [d.login.id]), /^เอาตัวตัดคำออกแล้ว 5 ข้อความ/);
+assert.match(await wordBreak([URL1, 'restore'], d.run, Date.now, [d.login.id]), /^เอาตัวตัดคำออกแล้ว 5 ข้อความ/);
 assert.deepEqual(d.chars(), TEXTS);
-assert.match(await tudkum([URL1], d.run, Date.now, ['9:9']), /^ไม่สำเร็จ: no layer has node-id 9:9/);
+assert.match(await wordBreak([URL1], d.run, Date.now, ['9:9']), /^ไม่สำเร็จ: no layer has node-id 9:9/);
 
 d = doc();
-assert.match(await tudkum(['page'], d.run), /^ตัดคำแล้ว 6 ข้อความ · ถูกอยู่แล้ว 1 .* · Page 1 · Demo file$/);
+assert.match(await wordBreak(['page'], d.run), /^ตัดคำแล้ว 6 ข้อความ · ถูกอยู่แล้ว 1 .* · Page 1 · Demo file$/);
 assert.equal(d.t.other.characters, apply(TEXTS.other));
 d.figma.editorType = 'figjam';
-assert.equal(await tudkum(['page'], d.run), 'ใช้ได้เฉพาะไฟล์ Figma Design');
+assert.equal(await wordBreak(['page'], d.run), 'ใช้ได้เฉพาะไฟล์ Figma Design');
 console.log('bridge mode, flow, name and page: ok');
 
 // A layer typed in, or rebuilt, between the read and the write is skipped and counted. Nothing else stops.
@@ -160,7 +174,7 @@ d.before = n => {
   d.t.plain.characters = 'พิมพ์ใหม่แล้ว';
   Object.defineProperty(d.t.korean, 'characters', { get() { throw new Error('in get_characters: The node does not exist'); } });
 };
-assert.equal(await tudkum(['sel'], d.run),
+assert.equal(await wordBreak(['sel'], d.run),
   'ตัดคำแล้ว 3 ข้อความ · ถูกอยู่แล้ว 1 · ข้าม 5 (ซ่อน/ล็อก 1, ผูกตัวแปร 1, ลาว/เขมร ใช้ปลั๊กอินแทน 1, ถูกแก้ระหว่างทำ 2) · Home · Demo file');
 assert.equal(d.t.plain.characters, 'พิมพ์ใหม่แล้ว');
 
@@ -168,7 +182,7 @@ assert.equal(d.t.plain.characters, 'พิมพ์ใหม่แล้ว');
 d = doc();
 d.page.selection = [d.frame];
 let tick = 0;
-assert.equal(await tudkum(['sel'], d.run, () => (tick++ ? 90000 : 0)),
+assert.equal(await wordBreak(['sel'], d.run, () => (tick++ ? 90000 : 0)),
   `ตัดคำแล้ว 0 ข้อความ · ถูกอยู่แล้ว 1${SKIPPED} · เหลือ 5 สั่งซ้ำเพื่อทำต่อ · Home · Demo file`);
 assert.deepEqual(d.chars(), TEXTS);
 
@@ -177,13 +191,13 @@ d = doc();
 d.page.selection = [d.frame];
 const real = d.run;
 d.run = async (code, ms) => { if (d.calls === 1) { d.calls++; throw new Error('WebSocket closed'); } return real(code, ms); };
-assert.match(await tudkum(['sel'], d.run), /^ตัดคำแล้ว 0 ข้อความ .* · หยุดกลางทาง \(WebSocket closed\) · เหลือ 5 สั่งซ้ำเพื่อทำต่อ/);
+assert.match(await wordBreak(['sel'], d.run), /^ตัดคำแล้ว 0 ข้อความ .* · หยุดกลางทาง \(WebSocket closed\) · เหลือ 5 สั่งซ้ำเพื่อทำต่อ/);
 // A font that never arrives (the file's tab is in the background) is skipped with the reason, not waited for.
 d = doc();
 d.page.selection = [d.t.plain, d.t.korean];
 d.t.korean.getRangeAllFontNames = () => [{ family: 'Web', style: 'Regular' }];
 d.figma.loadFontAsync = f => (f.family === 'Web' ? new Promise(() => {}) : Promise.resolve());
-assert.equal(await tudkum(['sel'], d.run), 'ตัดคำแล้ว 1 ข้อความ · ข้าม 1 (โหลดฟอนต์ไม่ได้ เปิดแท็บไฟล์นั้นใน Figma แล้วสั่งซ้ำ 1) · plain, korean · Demo file');
+assert.equal(await wordBreak(['sel'], d.run), 'ตัดคำแล้ว 1 ข้อความ · ข้าม 1 (โหลดฟอนต์ไม่ได้ เปิดแท็บไฟล์นั้นใน Figma แล้วสั่งซ้ำ 1) · plain, korean · Demo file');
 assert.equal(d.t.korean.characters, TEXTS.korean);
 console.log('bridge mode, things going wrong: ok');
 
@@ -191,8 +205,8 @@ console.log('bridge mode, things going wrong: ok');
 assert.equal(encode([30, 31, -60]), '1da1C');
 assert.equal(encode([]), '-');
 
-const tk = (...args) => execFileSync(process.execPath, [here('tudkum/scripts/tk.mjs'), ...args], { encoding: 'utf8', env });
-const tmp = mkdtempSync(join(tmpdir(), 'tudkum-test-'));
+const mcp = (...args) => execFileSync(process.execPath, [here('word-break/scripts/mcp.mjs'), ...args], { encoding: 'utf8', env });
+const tmp = mkdtempSync(join(tmpdir(), 'word-break-test-'));
 // What Claude Code leaves on disk when a tool result is too long to show.
 const saveAs = (name, result) => {
   const f = join(tmp, name);
@@ -205,22 +219,22 @@ mkdirSync(projects, { recursive: true });
 const transcript = result => writeFileSync(join(projects, 's.jsonl'), ['{"type":"user","message":"hi"}',
   JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', content: [{ type: 'text', text: JSON.stringify(result) }] }] } }),
   ''].join('\n'));
-const env = { ...process.env, TUDKUM_TRANSCRIPTS: join(tmp, 'projects') };
+const env = { ...process.env, WORD_BREAK_TRANSCRIPTS: join(tmp, 'projects') };
 const printed = out => ({ id: (/^id: (.*)$/m.exec(out) || [])[1], fileKey: /^fileKey: (.*)$/m.exec(out)[1], code: out.slice(out.indexOf('code:\n') + 6).trimEnd() });
 
 d = doc();
 const link = `https://www.figma.com/design/AbCdEfGhIjKlMnOpQrStUv/Demo-file?node-id=${d.login.id.replace(':', '-')}&t=x`;
-let step = printed(tk('code', link));
+let step = printed(mcp('code', link));
 assert.equal(step.fileKey, 'AbCdEfGhIjKlMnOpQrStUv');
 assert.ok(/^[\x20-\x7E\n]*$/.test(step.code), 'code the model copies is plain ASCII');
 const collectSize = step.code.length;
 let got = await d.run(step.code);
-assert.ok(got.tk === 1 && got.n && got.u.length === 5 && got.x.length === 6, 'each distinct text once');
+assert.ok(got.wb === 1 && got.n && got.u.length === 5 && got.x.length === 6, 'each distinct text once');
 assert.deepEqual(d.chars(), TEXTS, 'the first call only reads');
 transcript(got);
 const firstId = step.id;
-step = printed(tk('seg', firstId));
-assert.equal(printed(tk('seg', saveAs('collect.json', got))).code, step.code, 'the same from a file');
+step = printed(mcp('seg', firstId));
+assert.equal(printed(mcp('seg', saveAs('collect.json', got))).code, step.code, 'the same from a file');
 assert.ok(/^[\x20-\x7E\n]*$/.test(step.code));
 assert.ok(!Object.values(d.t).some(n => step.code.includes(`"${n.id}"`)), 'no layer ids in the payload');
 const applySize = step.code.length;
@@ -241,23 +255,23 @@ assert.deepEqual([got.done, got.same, got.font, got.changed, got.failed], [5, 1,
 assert.deepEqual(got.skip, { hidden: 1, variable: 1, font: 0, lang: 1 });
 assert.deepEqual(d.chars(), broken(), 'the connector skill writes exactly what the bridge skill writes');
 
-step = printed(tk('code', link));
+step = printed(mcp('code', link));
 got = await d.run(step.code);
 assert.notEqual(step.id, firstId);
-assert.match(tk('seg', step.id), /^ตอบ: หาผลที่ Figma ส่งกลับมาไม่เจอ/, 'an older result is not taken for the new run');
+assert.match(mcp('seg', step.id), /^ตอบ: หาผลที่ Figma ส่งกลับมาไม่เจอ/, 'an older result is not taken for the new run');
 transcript(got);
-assert.equal(tk('seg', step.id).trim(), `ตอบ: ตัดคำแล้ว 0 ข้อความ · ถูกอยู่แล้ว 6${SKIPPED} · Login · Demo file`);
-got = await d.run(printed(tk('code', link, 'restore')).code);
+assert.equal(mcp('seg', step.id).trim(), `ตอบ: ตัดคำแล้ว 0 ข้อความ · ถูกอยู่แล้ว 6${SKIPPED} · Login · Demo file`);
+got = await d.run(printed(mcp('code', link, 'restore')).code);
 assert.deepEqual([got.done, got.other], [5, 1]);
 assert.deepEqual(d.chars(), TEXTS);
 assert.match((await d.run(collectCode('k', ['9:9'], 'n'))).err, /no layer has node-id 9:9/);
-assert.equal(printed(tk('code', 'https://www.figma.com/design/AbCdEfGhIjKlMnOpQrStUv/branch?node-id=1-2')).fileKey, 'AbCdEfGhIjKlMnOpQrStUv', 'a file called branch');
-assert.equal(printed(tk('code', 'https://www.figma.com/design/AbCdEfGhIjKlMnOpQrStUv/branch/ZyXwVuTsRqPoNmLkJiHgFe/Demo?node-id=1-2')).fileKey, 'ZyXwVuTsRqPoNmLkJiHgFe');
+assert.equal(printed(mcp('code', 'https://www.figma.com/design/AbCdEfGhIjKlMnOpQrStUv/branch?node-id=1-2')).fileKey, 'AbCdEfGhIjKlMnOpQrStUv', 'a file called branch');
+assert.equal(printed(mcp('code', 'https://www.figma.com/design/AbCdEfGhIjKlMnOpQrStUv/branch/ZyXwVuTsRqPoNmLkJiHgFe/Demo?node-id=1-2')).fileKey, 'ZyXwVuTsRqPoNmLkJiHgFe');
 const big = doc();
 for (const n of Object.values(big.t)) n.characters = n.characters.repeat(900);
-assert.match((await big.run(printed(tk('code', link)).code)).err, /too much text for one call/);
-assert.match(tk('code', 'https://www.figma.com/design/AbCdEfGhIjKlMnOpQrStUv/Demo-file'), /^ตอบ: ต้องใช้ลิงก์/);
-assert.match(tk('seg', join(tmp, 'missing.json')), /^ตอบ: หาผลที่ Figma ส่งกลับมาไม่เจอ/);
+assert.match((await big.run(printed(mcp('code', link)).code)).err, /too much text for one call/);
+assert.match(mcp('code', 'https://www.figma.com/design/AbCdEfGhIjKlMnOpQrStUv/Demo-file'), /^ตอบ: ต้องใช้ลิงก์/);
+assert.match(mcp('seg', join(tmp, 'missing.json')), /^ตอบ: หาผลที่ Figma ส่งกลับมาไม่เจอ/);
 assert.ok(packed({ ...got, u: [], x: [], skip: { hidden: 0, variable: 0, font: 0, lang: 0 } }).line.startsWith('ไม่มีข้อความไทย'));
 assert.ok(restoreCode(['1:1']).length < collectSize + applySize);
 rmSync(tmp, { recursive: true, force: true });
