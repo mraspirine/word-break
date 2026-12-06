@@ -2,8 +2,18 @@
   "name": "word-break",
   "version": "1.0.0",
   "description": "Break Thai, Burmese and Korean text in Figma at word boundaries from chat, for a selection, a whole flow or a page.",
-  "author": { "name": "TLE" },
+  "author": {
+    "name": "TLE"
+  },
   "repository": "https://github.com/mraspirine/word-break",
-  "keywords": ["figma", "thai", "word-break", "design"],
-  "skills": ["./skills/word-break"]
+  "license": "MIT",
+  "keywords": [
+    "figma",
+    "thai",
+    "word-break",
+    "design"
+  ],
+  "skills": [
+    "./skills/word-break"
+  ]
 }

@@ -34,7 +34,7 @@ skill เลือกโหมดเอง
 
 ## ติดตั้ง
 
-ต้องได้สิทธิ์เข้า repo นี้ก่อน เพราะเป็น private เลือกทางใดทางหนึ่ง
+เลือกทางใดทางหนึ่ง
 
 **แบบ plugin** พิมพ์ใน Claude Code
 
@@ -83,3 +83,7 @@ skill ตัดตรงกับปลั๊กอินทุก layer ส่�
 - `npm install` ไม่บังคับ ถ้ามี esbuild โค้ดที่โหมด MCP ให้ AI คัดลอกจะสั้นลงราวหนึ่งในสี่
 - `skills/word-break/scripts/breaks.mjs` เป็นสำเนากฎตัดคำของปลั๊กอิน (`src/breaks.js` ใน repo `tudkum`)
   อัปเดตจากฝั่งปลั๊กอินด้วย `npm run sync-skill`
+
+## License
+
+MIT
