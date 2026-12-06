@@ -1,0 +1,97 @@
+--- ~/Figma plug-in/code.js	2026-11-10 10:51:00
++++ <scratchpad>/skeptic-L6/patched/code.v2.js	2026-11-24 15:39:34
+@@ -31,7 +31,7 @@
+     return target;
+   };
+ 
+-  // src/i18n.js
++  // patched/i18n.js
+   var s = (n) => String(n) === "1" ? "" : "s";
+   var en = {
+     name: "Tudkum \u0E15\u0E31\u0E14\u0E04\u0E33",
+@@ -794,13 +794,18 @@
+   };
+   for (const [code, released] of Object.entries(RELEASED)) STRINGS[code].released = released;
+ 
+-  // src/main.js
++  // patched/main.v2.js
+   var ZWSP = "\u200B";
+   var WJ = "\u2060";
+   var isBreakChar = (c) => c === ZWSP || c === WJ;
+   var hasBreaks = (s2) => /[​⁠]/.test(s2);
+   var stripBreaks = (s2) => s2.replace(/[​⁠]/g, "");
+   var DEFAULTS = { cjk: { ja: false, zh: false, ko: true }, keep: [], hidden: false, skipInstances: false, useMine: true };
++  var originalOf = (n) => n.getPluginData("original") || n.getSharedPluginData("tudkum", "original");
++  var setOriginal = (n, v) => {
++    n.setSharedPluginData("tudkum", "original", v);
++    if (n.getPluginData("original")) n.setPluginData("original", "");
++  };
+   var PREVIEW_LIMIT = 30;
+   var CHUNK = 40;
+   var SCAN_CHUNK = 250;
+@@ -853,7 +858,7 @@
+     return [...byId.values()];
+   }
+   function statusOf(node, text) {
+-    const original = node.getPluginData("original");
++    const original = originalOf(node);
+     if (!original) return "none";
+     return stripBreaks(original) === text ? "done" : "edited";
+   }
+@@ -981,15 +986,15 @@
+     for (let i = s2.length - 1; i >= 0; i--) if (isBreakChar(s2[i])) node.deleteCharacters(i, i + 1);
+   }
+   function rememberOriginal(node) {
+-    const stored = node.getPluginData("original");
++    const stored = originalOf(node);
+     const current = node.characters;
+-    if (!stored) node.setPluginData("original", current);
+-    else if (stripBreaks(stored) !== stripBreaks(current)) node.setPluginData("original", hasBreaks(stored) ? current : stripBreaks(current));
++    if (!stored) setOriginal(node, current);
++    else if (stripBreaks(stored) !== stripBreaks(current)) setOriginal(node, hasBreaks(stored) ? current : stripBreaks(current));
+   }
+   function restore(node) {
+-    const original = node.getPluginData("original");
++    const original = originalOf(node);
+     removeBreaks(node);
+-    node.setPluginData("original", "");
++    setOriginal(node, "");
+     if (!original || !hasBreaks(original) || stripBreaks(original) !== node.characters) return;
+     let pos = 0;
+     for (const ch of original) {
+@@ -1082,7 +1087,7 @@
+   function noteEdits() {
+     if (auto) {
+       for (const n of textNodes(lastSelection)) {
+-        if (!gone(n) && n.getPluginData("original") && statusOf(n, stripBreaks(n.characters)) === "edited") edited.add(n.id);
++        if (!gone(n) && originalOf(n) && statusOf(n, stripBreaks(n.characters)) === "edited") edited.add(n.id);
+       }
+     }
+     lastSelection = [...figma.currentPage.selection];
+@@ -1202,7 +1207,7 @@
+           }
+         } else if (msg.type === "restore") {
+           const { nodes } = await candidates(scope);
+-          const targets = nodes.map((c) => c.node).filter((n) => !gone(n) && (n.getPluginData("original") || hasBreaks(n.characters)));
++          const targets = nodes.map((c) => c.node).filter((n) => !gone(n) && (originalOf(n) || hasBreaks(n.characters)));
+           const outcome = await eachWithProgress("restore", targets, async (n) => {
+             const ok = await ready(n);
+             if (ok !== true) return ok;
+@@ -1227,7 +1232,7 @@
+             const ok = await ready(n);
+             if (ok !== true) return ok;
+             removeBreaks(n);
+-            n.setPluginData("original", "");
++            setOriginal(n, "");
+             return true;
+           });
+           finish("strip", outcome);
+@@ -1278,7 +1283,7 @@
+     if (!figma.currentPage.selection.length) return figma.closePlugin(t.selectFirst);
+     const { nodes, skipped } = await candidates("selection");
+     if (figma.command === "restore") {
+-      const targets = nodes.map((c) => c.node).filter((n) => !gone(n) && (n.getPluginData("original") || hasBreaks(n.characters)));
++      const targets = nodes.map((c) => c.node).filter((n) => !gone(n) && (originalOf(n) || hasBreaks(n.characters)));
+       let count = 0, fontFailed = 0;
+       for (const n of targets) {
+         const ok = await ready(n);

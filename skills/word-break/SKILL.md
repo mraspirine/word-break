@@ -5,7 +5,7 @@ description: Break Thai, Burmese and Korean text in Figma at word boundaries wit
 
 # Word break ตัดคำ
 
-`D` is `~/.claude/skills/word-break/scripts`. The script picks the mode: Bridge mode when the file has the Figma Desktop Bridge plugin open, MCP mode otherwise.
+`D` is the `scripts` folder in this skill's base directory. The script picks the mode: Bridge mode when the file has the Figma Desktop Bridge plugin open, MCP mode otherwise.
 
 1. Run once with Bash: `node D/word-break.mjs <what>`
    - `<what>`: `sel` (what is selected, the default), `flow` (the Section around the selection), `flow '<Section name>'` (that Section on this page, nothing selected; write a `'` inside the name as `'\''`), `page`, or the Figma link the user gave, in single quotes.

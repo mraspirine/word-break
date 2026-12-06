@@ -7,12 +7,10 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { apply } from './word-break/scripts/breaks.mjs';
-import { wordBreak, parse, target, findCode, encode, collectCode, restoreCode, packed } from './word-break/scripts/engine.mjs';
+import { apply } from './skills/word-break/scripts/breaks.mjs';
+import { wordBreak, parse, target, findCode, encode, collectCode, restoreCode, packed } from './skills/word-break/scripts/engine.mjs';
 
 const here = p => fileURLToPath(new URL(p, import.meta.url));
-assert.equal(readFileSync(here('word-break/scripts/breaks.mjs'), 'utf8'), readFileSync(here('../src/breaks.js'), 'utf8'),
-  'skill/word-break/scripts/breaks.mjs is a copy of src/breaks.js');
 
 const Z = String.fromCharCode(8203);
 const TEXTS = {
@@ -205,7 +203,7 @@ console.log('bridge mode, things going wrong: ok');
 assert.equal(encode([30, 31, -60]), '1da1C');
 assert.equal(encode([]), '-');
 
-const mcp = (...args) => execFileSync(process.execPath, [here('word-break/scripts/mcp.mjs'), ...args], { encoding: 'utf8', env });
+const mcp = (...args) => execFileSync(process.execPath, [here('skills/word-break/scripts/mcp.mjs'), ...args], { encoding: 'utf8', env });
 const tmp = mkdtempSync(join(tmpdir(), 'word-break-test-'));
 // What Claude Code leaves on disk when a tool result is too long to show.
 const saveAs = (name, result) => {

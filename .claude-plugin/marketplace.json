@@ -1,0 +1,14 @@
+{
+  "name": "word-break",
+  "owner": { "name": "TLE" },
+  "description": "The word-break skill for Figma, as an installable Claude Code plugin.",
+  "plugins": [
+    {
+      "name": "word-break",
+      "source": "./",
+      "description": "Break Thai, Burmese and Korean text in Figma at word boundaries from chat.",
+      "category": "design",
+      "keywords": ["figma", "thai", "word-break"]
+    }
+  ]
+}
