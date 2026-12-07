@@ -64,20 +64,20 @@ function fromTranscript(n, dig) {
 function main(argv, say) {
   const { selfTest, parse, target, collectCode, restoreCode, packed, dig } = load();
   try { selfTest(); } catch (e) {
-    return say(`macOS เครื่องนี้ตัดคำไม่ตรงกับปลั๊กอิน เลยไม่ได้เขียนอะไร · ติดตั้ง Node 20 ขึ้นไปแล้วสั่งใหม่ · ${String(e.message).split('\n')[0]}`);
+    return say(`macOS เครื่องนี้ตัดคำไม่ตรงกับปลั๊กอิน เลยยังไม่ได้แก้ไฟล์ · ติดตั้ง Node 20 ขึ้นไปแล้วสั่งใหม่ · ${String(e.message).split('\n')[0]}`);
   }
   const call = (fileKey, description, code, id) => `${id ? `id: ${id}\n` : ''}fileKey: ${fileKey}\ndescription: ${description}\ncode:\n${code}`;
   if (argv[0] === 'seg') {
     let saved = null;
     try { saved = /^wb[a-z0-9]+$/.test(argv[1]) ? fromTranscript(argv[1], dig) : dig(read(argv[1])); } catch (e) {}
-    if (!saved) return say('หาผลที่ Figma ส่งกลับมาไม่เจอ · ไม่ได้เขียนอะไร สั่งใหม่อีกครั้ง');
+    if (!saved) return say('หาผลที่ Figma ส่งกลับมาไม่เจอ · ยังไม่ได้แก้ไฟล์ ลองสั่งใหม่');
     const next = packed(saved);
     return next.line ? say(next.line) : call(saved.fk, 'Word break writes break characters into the text layers', next.code);
   }
   const { link, mcp, restore, dry } = parse(argv), to = link ? target(link) : null;
-  if ((link || mcp) && !to) return 'ต้องใช้ลิงก์ไฟล์ Figma Design ที่มี node-id · ใน Figma คลิกขวาที่ Section แล้วเลือก Copy link to selection';
-  if (!to) return 'เครื่องนี้ไม่มี Node เลยใช้ได้แค่ลิงก์ Figma · คลิกขวาที่ Section แล้วเลือก Copy link to selection แล้วส่งลิงก์มา หรือติดตั้ง Node 20 ขึ้นไปเพื่อใช้ sel, flow และ page';
-  if (dry) return 'dry ใช้ได้เฉพาะตอนไฟล์เปิด Desktop Bridge อยู่ · ไม่ได้เขียนอะไร';
+  if ((link || mcp) && !to) return 'ต้องใช้ลิงก์ของ Section หรือ frame ในไฟล์ Figma Design · คลิกขวาที่ Section แล้วเลือก Copy link to selection';
+  if (!to) return 'เครื่องนี้ไม่มี Node เลยสั่งได้แค่ด้วยลิงก์ Figma · คลิกขวาที่ Section เลือก Copy link to selection แล้วส่งลิงก์มา หรือลง Node 20 ขึ้นไป จะได้ตัดสิ่งที่เลือก ชื่อ Section หรือทั้งหน้าได้';
+  if (dry) return 'dry ใช้ได้เฉพาะตอนไฟล์เปิด Desktop Bridge อยู่ · ยังไม่ได้แก้ไฟล์';
   const n = `wb${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
   const out = restore ? call(to.fk, 'Word break takes the break characters out of the text layers', restoreCode([to.id]))
     : call(to.fk, 'Word break reads the text layers', collectCode(to.fk, [to.id], n), n);
@@ -89,7 +89,7 @@ function run(argv) {
   // seg's every line but the code starts with ตอบ:, as mcp.mjs's does, because SKILL.md tells them apart by it.
   const say = argv[0] === 'seg' ? line => `ตอบ: ${line}` : line => line;
   let out;
-  try { out = main(argv, say); } catch (e) { out = say(`ตัดคำไม่สำเร็จ: ${e && e.message ? e.message : e} · ไม่ได้เขียนอะไร`); }
+  try { out = main(argv, say); } catch (e) { out = say(`ตัดคำไม่สำเร็จ: ${e && e.message ? e.message : e} · ยังไม่ได้แก้ไฟล์`); }
   // console.log writes a lone surrogate (a name cut short in the middle of an emoji) as U+FFFD; Foundation
   // would give no data at all. Not toWellFormed, which macOS before 13.3 lacks.
   out = out.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDFFF]/g, c => (c.length > 1 ? c : '\uFFFD'));

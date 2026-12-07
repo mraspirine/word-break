@@ -16,6 +16,6 @@ description: Break Thai, Burmese and Korean text in Figma at word boundaries wit
    1. Call `use_figma` with that `fileKey`, `description` and `code`. Copy the code character for character.
    2. If the result has `err`, say what it says and stop. After `restore`, go to step 4. Otherwise Bash: `sh D/word-break.sh seg <id>`. If it prints a line starting with `ตอบ:`, reply with the rest of that line and stop.
    3. Call `use_figma` again the same way with what it printed.
-   4. Reply in one line from the numbers in the last result: `ตัดคำแล้ว <done> ข้อความ · ถูกอยู่แล้ว <same> · ข้าม <font + changed + failed + all of skip>`, or for restore `เอาตัวตัดคำออกแล้ว <done> ข้อความ · ไม่ได้แตะ <other>`, adding `· ยังไม่ครบ สั่งซ้ำ` when it has `more: true`. If it has `err`, say what it says instead.
+   4. Reply in one line from the numbers in the last result: `ตัดคำแล้ว <done> ข้อความ · ถูกอยู่แล้ว <same> · ข้าม <font + changed + failed + all of skip>`, or for restore `เอาตัวตัดคำออกแล้ว <done> ข้อความ · ข้าม <other> (ไม่ได้ตัดด้วย skill นี้)`, adding `· ยังไม่ครบ สั่งซ้ำเพื่อทำต่อ` when it has `more: true`. If it has `err`, say what it says instead.
 
 Make no other tool call of any kind, except loading `use_figma` for step 3 if it is deferred: no other Figma tool, do not load figma-use, no screenshot, no task list, no wrap-up. The scripts already checked.

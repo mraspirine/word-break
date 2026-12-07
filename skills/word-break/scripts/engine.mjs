@@ -304,8 +304,8 @@ export function key(texts, rows) {
 const short = (s, n = 40) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 const where = R => `${short(R.label)} · ${short(R.file)}`;
 function why(skip, more = {}) {
-  const parts = [['ซ่อน/ล็อก', skip.hidden], ['ผูกตัวแปร', skip.variable], ['ฟอนต์หาย', skip.font],
-    ['โหลดฟอนต์ไม่ได้ เปิดแท็บไฟล์นั้นใน Figma แล้วสั่งซ้ำ', more.font], ['ลาว/เขมร ใช้ปลั๊กอินแทน', skip.lang], ['ถูกแก้ระหว่างทำ', more.changed], ['เขียนไม่ติด', more.failed], ['ไม่ได้ตัดด้วย skill นี้', more.other]].filter(p => p[1]);
+  const parts = [['ซ่อน/ล็อก', skip.hidden], ['ผูก variable', skip.variable], ['ฟอนต์หาย', skip.font],
+    ['โหลดฟอนต์ไม่ได้ เปิดแท็บไฟล์นั้นใน Figma แล้วสั่งซ้ำ', more.font], ['ลาว/เขมร ใช้ปลั๊กอินแทน', skip.lang], ['ข้อความเปลี่ยนระหว่างทำ', more.changed], ['แก้ไม่สำเร็จ', more.failed], ['ไม่ได้ตัดด้วย skill นี้', more.other]].filter(p => p[1]);
   const total = parts.reduce((n, p) => n + p[1], 0);
   return total ? ` · ข้าม ${total} (${parts.map(p => `${p[0]} ${p[1]}`).join(', ')})` : '';
 }
@@ -351,7 +351,7 @@ export function target(link) {
 
 const fail = (R, name) => ({
   nosel: 'ยังไม่ได้เลือกอะไรใน Figma · เลือก layer, frame หรือ Section ก่อน หรือสั่ง page เพื่อทำทั้งหน้า',
-  nosection: 'สิ่งที่เลือกไม่ได้อยู่ใน Section · สั่ง sel เพื่อทำเฉพาะที่เลือก หรือ page เพื่อทำทั้งหน้า',
+  nosection: 'สิ่งที่เลือกไม่ได้อยู่ใน Section · ตัดเฉพาะที่เลือก หรือตัดทั้งหน้าแทนก็ได้',
   editor: 'ใช้ได้เฉพาะไฟล์ Figma Design',
   noname: `ไม่เจอ Section ชื่อ "${name}" ในหน้านี้ · ${R.names && R.names.length ? `ที่มี: ${R.names.join(' | ')}` : 'หน้านี้ไม่มี Section'}`,
   dupname: `มี Section ชื่อ "${name}" มากกว่าหนึ่งอัน · เลือกอันที่ต้องการใน Figma แล้วสั่ง flow`,
@@ -365,7 +365,7 @@ export const findCode = name => build({ name }, opFound, rootsHere, false);
 export async function wordBreak(argv, run, now = Date.now, ids = null) {
   const started = now(), { scope, name, restore, dry } = parse(argv);
   const what = ids ? { ids } : { scope, name }, roots = ids ? rootsById : rootsHere;
-  if (restore && dry) return 'dry ใช้กับ restore ไม่ได้ · ไม่ได้เขียนอะไร';
+  if (restore && dry) return 'dry ใช้กับ restore ไม่ได้ · ยังไม่ได้แก้ไฟล์';
 
   if (restore) {
     let done = 0, font = 0, other = 0, from = 0, R;
@@ -386,7 +386,7 @@ export async function wordBreak(argv, run, now = Date.now, ids = null) {
   }
   const same = R.rows.length - todo.length, ok = same ? ` · ถูกอยู่แล้ว ${same}` : '';
   if (!R.rows.length && !why(R.skip)) return `${NOTHING} · ${where(R)}`;
-  if (dry) return `จะตัด ${todo.length} ข้อความ${ok}${why(R.skip)} · ยังไม่ได้เขียนอะไร · ${where(R)}`;
+  if (dry) return `จะตัด ${todo.length} ข้อความ${ok}${why(R.skip)} · ยังไม่ได้แก้ไฟล์ · ${where(R)}`;
 
   const sum = { done: 0, font: 0, changed: 0, failed: 0 };
   let at = 0, stopped = '';
@@ -419,7 +419,7 @@ export function packed(saved) {
   const job = { ids: saved.ids, rows, key: key(saved.x.map(i => strip(saved.u[i])), rows), same };
   const code = compact(build(job, opApplyPacked, rootsById, true));
   // use_figma takes at most 50,000 characters of code.
-  return code.length > 49000 ? { line: `มี ${saved.x.length} layer มากเกินไปสำหรับหนึ่งรอบ · ใช้ลิงก์ของส่วนที่เล็กลง · ไม่ได้เขียนอะไร` } : { code };
+  return code.length > 49000 ? { line: `มี ${saved.x.length} layer เยอะเกินจะทำในรอบเดียว · ส่งลิงก์ของส่วนที่เล็กกว่านี้มาแทน · ยังไม่ได้แก้ไฟล์` } : { code };
 }
 
 // A result sits inside a few layers of JSON, some of them JSON inside a string.

@@ -78,7 +78,7 @@ function doc() {
   return d;
 }
 const broken = (keys = TODO) => Object.fromEntries(Object.keys(TEXTS).map(k => [k, keys.includes(k) ? apply(TEXTS[k]) : TEXTS[k]]));
-const SKIPPED = ' · ข้าม 3 (ซ่อน/ล็อก 1, ผูกตัวแปร 1, ลาว/เขมร ใช้ปลั๊กอินแทน 1)';
+const SKIPPED = ' · ข้าม 3 (ซ่อน/ล็อก 1, ผูก variable 1, ลาว/เขมร ใช้ปลั๊กอินแทน 1)';
 
 // ---- Bridge mode ----
 assert.deepEqual(parse([]), { scope: 'sel', name: '', file: '', restore: false, dry: false, link: '', mcp: false });
@@ -98,7 +98,7 @@ assert.deepEqual(parse(['flow', 'Login', '@Banking App']), { scope: 'flow', name
 
 let d = doc();
 d.page.selection = [d.frame];
-assert.equal(await wordBreak(['sel', 'dry'], d.run), `จะตัด 5 ข้อความ · ถูกอยู่แล้ว 1${SKIPPED} · ยังไม่ได้เขียนอะไร · Home · Demo file`);
+assert.equal(await wordBreak(['sel', 'dry'], d.run), `จะตัด 5 ข้อความ · ถูกอยู่แล้ว 1${SKIPPED} · ยังไม่ได้แก้ไฟล์ · Home · Demo file`);
 assert.deepEqual(d.chars(), TEXTS, 'dry writes nothing');
 assert.equal(await wordBreak(['sel'], d.run), `ตัดคำแล้ว 5 ข้อความ · ถูกอยู่แล้ว 1${SKIPPED} · Home · Demo file`);
 assert.deepEqual(d.chars(), broken(), 'only the layers that needed it changed, and they read like the plugin breaks them');
@@ -106,10 +106,10 @@ assert.equal(d.t.plain.getSharedPluginData('word_break', 'original'), TEXTS.plai
 assert.equal(d.t.stale.getSharedPluginData('word_break', 'original'), TEXTS.stale);
 assert.ok(d.figma.undos >= 2, 'the run is closed off in the undo history');
 assert.equal(await wordBreak([], d.run), `ตัดคำแล้ว 0 ข้อความ · ถูกอยู่แล้ว 6${SKIPPED} · Home · Demo file`, 'a second run changes nothing');
-assert.equal(await wordBreak(['restore'], d.run), `เอาตัวตัดคำออกแล้ว 5 ข้อความ · ข้าม 4 (ซ่อน/ล็อก 1, ผูกตัวแปร 1, ลาว/เขมร ใช้ปลั๊กอินแทน 1, ไม่ได้ตัดด้วย skill นี้ 1) · Home · Demo file`);
+assert.equal(await wordBreak(['restore'], d.run), `เอาตัวตัดคำออกแล้ว 5 ข้อความ · ข้าม 4 (ซ่อน/ล็อก 1, ผูก variable 1, ลาว/เขมร ใช้ปลั๊กอินแทน 1, ไม่ได้ตัดด้วย skill นี้ 1) · Home · Demo file`);
 assert.deepEqual(d.chars(), TEXTS, 'restore brings back what was there, and leaves a layer the skill never broke alone');
 assert.equal(d.t.plain.getSharedPluginData('word_break', 'original'), '');
-assert.equal(await wordBreak(['restore', 'dry'], d.run), 'dry ใช้กับ restore ไม่ได้ · ไม่ได้เขียนอะไร');
+assert.equal(await wordBreak(['restore', 'dry'], d.run), 'dry ใช้กับ restore ไม่ได้ · ยังไม่ได้แก้ไฟล์');
 d.t.stale.characters = TEXTS.stale;
 await wordBreak([], d.run);
 d.t.stale.characters += 'ครับผม';
@@ -144,7 +144,7 @@ d = doc();
 assert.equal(await wordBreak(['flow', 'LOGIN'], d.run), `ตัดคำแล้ว 5 ข้อความ · ถูกอยู่แล้ว 1${SKIPPED} · Login · Demo file`, 'by name, nothing selected');
 assert.equal(await wordBreak(['flow', 'nope'], d.run), 'ไม่เจอ Section ชื่อ "nope" ในหน้านี้ · ที่มี: Login | Pay | pay');
 assert.match(await wordBreak(['flow', 'pay'], d.run), /^มี Section ชื่อ "pay" มากกว่าหนึ่งอัน/);
-assert.equal(await wordBreak(['flow', 'Login', 'restore'], d.run), `เอาตัวตัดคำออกแล้ว 5 ข้อความ · ข้าม 4 (ซ่อน/ล็อก 1, ผูกตัวแปร 1, ลาว/เขมร ใช้ปลั๊กอินแทน 1, ไม่ได้ตัดด้วย skill นี้ 1) · Login · Demo file`);
+assert.equal(await wordBreak(['flow', 'Login', 'restore'], d.run), `เอาตัวตัดคำออกแล้ว 5 ข้อความ · ข้าม 4 (ซ่อน/ล็อก 1, ผูก variable 1, ลาว/เขมร ใช้ปลั๊กอินแทน 1, ไม่ได้ตัดด้วย skill นี้ 1) · Login · Demo file`);
 
 assert.deepEqual(await d.run(findCode('login')), { ok: 1 });
 assert.equal((await d.run(findCode('nope'))).err, 'noname');
@@ -174,7 +174,7 @@ d.before = n => {
   Object.defineProperty(d.t.korean, 'characters', { get() { throw new Error('in get_characters: The node does not exist'); } });
 };
 assert.equal(await wordBreak(['sel'], d.run),
-  'ตัดคำแล้ว 3 ข้อความ · ถูกอยู่แล้ว 1 · ข้าม 5 (ซ่อน/ล็อก 1, ผูกตัวแปร 1, ลาว/เขมร ใช้ปลั๊กอินแทน 1, ถูกแก้ระหว่างทำ 2) · Home · Demo file');
+  'ตัดคำแล้ว 3 ข้อความ · ถูกอยู่แล้ว 1 · ข้าม 5 (ซ่อน/ล็อก 1, ผูก variable 1, ลาว/เขมร ใช้ปลั๊กอินแทน 1, ข้อความเปลี่ยนระหว่างทำ 2) · Home · Demo file');
 assert.equal(d.t.plain.characters, 'พิมพ์ใหม่แล้ว');
 
 // Out of time: stop cleanly and say how much is left.
@@ -336,7 +336,7 @@ else {
   ]);
   console.log('no-node, same as Node: ok');
 
-  const NO_LINK = 'เครื่องนี้ไม่มี Node เลยใช้ได้แค่ลิงก์ Figma · คลิกขวาที่ Section แล้วเลือก Copy link to selection แล้วส่งลิงก์มา หรือติดตั้ง Node 20 ขึ้นไปเพื่อใช้ sel, flow และ page';
+  const NO_LINK = 'เครื่องนี้ไม่มี Node เลยสั่งได้แค่ด้วยลิงก์ Figma · คลิกขวาที่ Section เลือก Copy link to selection แล้วส่งลิงก์มา หรือลง Node 20 ขึ้นไป จะได้ตัดสิ่งที่เลือก ชื่อ Section หรือทั้งหน้าได้';
   for (const args of [['sel'], ['flow', 'X'], ['page']]) assert.equal(sh(args), `${NO_LINK}\n`, args.join(' '));
   console.log('no-node, no link: ok');
 

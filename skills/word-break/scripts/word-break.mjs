@@ -50,22 +50,22 @@ const listening = port => new Promise(ok => {
 
 async function main() {
   try { selfTest(); } catch (e) {
-    return finish(`Node ในเครื่องนี้ตัดคำไม่ตรงกับปลั๊กอิน เลยไม่ได้เขียนอะไร · ${String(e.message).split('\n')[0]}`);
+    return finish(`Node ในเครื่องนี้ตัดคำไม่ตรงกับปลั๊กอิน เลยยังไม่ได้แก้ไฟล์ · ${String(e.message).split('\n')[0]}`);
   }
   const args = process.argv.slice(2), { name, file: hint, link, mcp, restore, dry } = parse(args);
   const to = link ? target(link) : null;
-  if ((link || mcp) && !to) return finish('ต้องใช้ลิงก์ไฟล์ Figma Design ที่มี node-id · ใน Figma คลิกขวาที่ Section แล้วเลือก Copy link to selection');
+  if ((link || mcp) && !to) return finish('ต้องใช้ลิงก์ของ Section หรือ frame ในไฟล์ Figma Design · คลิกขวาที่ Section แล้วเลือก Copy link to selection');
   // MCP mode: hand Claude the code for the Figma connector, for a file the Bridge is not open in.
   const handoff = () => {
-    if (dry) return finish('dry ใช้ได้เฉพาะตอนไฟล์เปิด Desktop Bridge อยู่ · ไม่ได้เขียนอะไร');
+    if (dry) return finish('dry ใช้ได้เฉพาะตอนไฟล์เปิด Desktop Bridge อยู่ · ยังไม่ได้แก้ไฟล์');
     const out = execFileSync(process.execPath, [fileURLToPath(new URL('./mcp.mjs', import.meta.url)), 'code', link].concat(restore ? ['restore'] : []), { encoding: 'utf8' }).trim();
     finish(out.startsWith('ตอบ: ') ? out.slice(5) : `MCP mode\n${out}`);
   };
   if (mcp) return handoff();
   const file = installedServer();
-  if (!file) return to ? handoff() : finish('ไม่พบ figma-console ในเครื่องนี้ · เปิด Claude ที่ต่อ figma-console ไว้หนึ่งครั้งแล้วสั่งใหม่');
+  if (!file) return to ? handoff() : finish('ไม่เจอ figma-console ในเครื่องนี้ · เปิด Claude ที่ต่อ MCP figma-console ไว้สักครั้ง แล้วสั่งใหม่');
   const used = (await Promise.all(Array.from({ length: 10 }, (_, i) => listening(BASE + i)))).filter(Boolean).length;
-  if (used >= 10) return finish('พอร์ตของ Desktop Bridge ถูกใช้ครบ 10 ช่อง · ปิด Claude session ที่ไม่ใช้แล้วสั่งใหม่');
+  if (used >= 10) return finish('พอร์ตของ Desktop Bridge เต็มครบ 10 ช่องแล้ว · ปิด Claude session ที่ไม่ได้ใช้ แล้วสั่งใหม่');
 
   // The server rewrites ~/.figma-console-mcp/plugin when it starts. A throwaway home keeps the real one as it is.
   home = mkdtempSync(join(tmpdir(), 'word-break-'));
@@ -129,11 +129,11 @@ async function main() {
     await sleep(300);
   }
   if (to && !pick.length) return handoff();
-  if (!files.length) return finish('ยังไม่เจอ Figma Desktop Bridge · ใน Figma เปิด Plugins → Development → Figma Desktop Bridge ในไฟล์ที่จะตัดคำ แล้วสั่งใหม่ หรือส่งลิงก์ของ Section มาเพื่อใช้โหมด MCP');
-  if (!pick.length && name) return finish(`ไม่เจอ Section ชื่อ "${name}" ในหน้าที่เปิดอยู่ของ ${files.length} ไฟล์ที่เปิด Desktop Bridge (${names(files)})`);
+  if (!files.length) return finish('ยังไม่เจอ Figma Desktop Bridge · ในไฟล์ที่จะตัดคำ เปิด Plugins → Development → Figma Desktop Bridge แล้วสั่งใหม่ หรือส่งลิงก์ของ Section มาใช้โหมด MCP แทน');
+  if (!pick.length && name) return finish(`ไม่เจอ Section ชื่อ "${name}" ในหน้าที่เปิดอยู่ · ไฟล์ที่เปิด Desktop Bridge มี ${files.length} ไฟล์ (${names(files)})`);
   if (!pick.length) return finish(`ไม่มีไฟล์ชื่อ "${hint}" ที่เปิด Desktop Bridge อยู่ · ที่เปิดอยู่: ${names(files)}`);
   if (pick.length > 1) {
-    return finish(`เปิด Desktop Bridge อยู่ ${pick.length} ไฟล์ (${names(pick)}) · บอกชื่อไฟล์ที่จะตัดคำ · ไม่ได้เขียนอะไร`);
+    return finish(`เปิด Desktop Bridge อยู่ ${pick.length} ไฟล์ (${names(pick)}) · จะตัดคำไฟล์ไหน บอกชื่อมาได้เลย · ยังไม่ได้แก้ไฟล์`);
   }
   const run = (code, timeout) => exec(code, timeout, pick[0].fileKey);
   finish(await wordBreak(args, run, Date.now, to ? [to.id] : null));

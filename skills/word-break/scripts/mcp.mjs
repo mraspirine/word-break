@@ -45,12 +45,12 @@ function fromTranscript(n) {
 
 function main() {
   try { selfTest(); } catch (e) {
-    return answer(`Node ในเครื่องนี้ตัดคำไม่ตรงกับปลั๊กอิน เลยไม่ได้เขียนอะไร · ${String(e.message).split('\n')[0]}`);
+    return answer(`Node ในเครื่องนี้ตัดคำไม่ตรงกับปลั๊กอิน เลยยังไม่ได้แก้ไฟล์ · ${String(e.message).split('\n')[0]}`);
   }
   if (cmd === 'code') {
     const restore = rest.includes('restore'), links = rest.filter(a => a !== 'restore');
     const at = links.map(target);
-    if (!at.length || at.includes(null)) return answer('ต้องใช้ลิงก์ไฟล์ Figma Design ที่มี node-id · ใน Figma คลิกขวาที่ Section แล้วเลือก Copy link to selection');
+    if (!at.length || at.includes(null)) return answer('ต้องใช้ลิงก์ของ Section หรือ frame ในไฟล์ Figma Design · คลิกขวาที่ Section แล้วเลือก Copy link to selection');
     if (at.some(t => t.fk !== at[0].fk)) return answer('ลิงก์ต้องมาจากไฟล์เดียวกัน');
     const ids = at.map(t => t.id);
     if (restore) return call(at[0].fk, 'Word break takes the break characters out of the text layers', restoreCode(ids));
@@ -62,7 +62,7 @@ function main() {
     try {
       saved = /^wb[a-z0-9]+$/.test(rest[0]) ? fromTranscript(rest[0]) : dig(readFileSync(rest[0] === '-' ? 0 : rest[0], 'utf8'));
     } catch {}
-    if (!saved) return answer('หาผลที่ Figma ส่งกลับมาไม่เจอ · ไม่ได้เขียนอะไร สั่งใหม่อีกครั้ง');
+    if (!saved) return answer('หาผลที่ Figma ส่งกลับมาไม่เจอ · ยังไม่ได้แก้ไฟล์ ลองสั่งใหม่');
     const next = packed(saved);
     return next.line ? answer(next.line) : call(saved.fk, 'Word break writes break characters into the text layers', next.code);
   }
