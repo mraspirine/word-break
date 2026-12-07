@@ -1,6 +1,6 @@
 {
   "name": "word-break",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Break Thai, Burmese and Korean text in Figma at word boundaries from chat, for a selection, a whole flow or a page.",
   "author": {
     "name": "TLE"
