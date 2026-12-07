@@ -2,11 +2,12 @@
 // figma_execute (Bridge mode) and use_figma (MCP mode).
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync, cpSync } from 'node:fs';
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { apply } from './skills/word-break/scripts/breaks.mjs';
 import { wordBreak, parse, target, findCode, encode, collectCode, restoreCode, packed } from './skills/word-break/scripts/engine.mjs';
 
@@ -203,74 +204,153 @@ console.log('bridge mode, things going wrong: ok');
 assert.equal(encode([30, 31, -60]), '1da1C');
 assert.equal(encode([]), '-');
 
-const mcp = (...args) => execFileSync(process.execPath, [here('skills/word-break/scripts/mcp.mjs'), ...args], { encoding: 'utf8', env });
-const tmp = mkdtempSync(join(tmpdir(), 'word-break-test-'));
-// What Claude Code leaves on disk when a tool result is too long to show.
-const saveAs = (name, result) => {
-  const f = join(tmp, name);
-  writeFileSync(f, JSON.stringify([{ type: 'text', text: JSON.stringify(result) }]));
-  return f;
-};
-// What Claude Code writes to its transcript: one JSON line per message, the tool result as text inside it.
-const projects = join(tmp, 'projects', '-demo');
-mkdirSync(projects, { recursive: true });
-const transcript = result => writeFileSync(join(projects, 's.jsonl'), ['{"type":"user","message":"hi"}',
-  JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', content: [{ type: 'text', text: JSON.stringify(result) }] }] } }),
-  ''].join('\n'));
-const env = { ...process.env, WORD_BREAK_TRANSCRIPTS: join(tmp, 'projects') };
-const printed = out => ({ id: (/^id: (.*)$/m.exec(out) || [])[1], fileKey: /^fileKey: (.*)$/m.exec(out)[1], code: out.slice(out.indexOf('code:\n') + 6).trimEnd() });
+const scripts = here('skills/word-break/scripts/');
+const node = env => (...args) => execFileSync(process.execPath, [join(scripts, 'mcp.mjs'), ...args], { encoding: 'utf8', env });
 
-d = doc();
-const link = `https://www.figma.com/design/AbCdEfGhIjKlMnOpQrStUv/Demo-file?node-id=${d.login.id.replace(':', '-')}&t=x`;
-let step = printed(mcp('code', link));
-assert.equal(step.fileKey, 'AbCdEfGhIjKlMnOpQrStUv');
-assert.ok(/^[\x20-\x7E\n]*$/.test(step.code), 'code the model copies is plain ASCII');
-const collectSize = step.code.length;
-let got = await d.run(step.code);
-assert.ok(got.wb === 1 && got.n && got.u.length === 5 && got.x.length === 6, 'each distinct text once');
-assert.deepEqual(d.chars(), TEXTS, 'the first call only reads');
-transcript(got);
-const firstId = step.id;
-step = printed(mcp('seg', firstId));
-assert.equal(printed(mcp('seg', saveAs('collect.json', got))).code, step.code, 'the same from a file');
-assert.ok(/^[\x20-\x7E\n]*$/.test(step.code));
-assert.ok(!Object.values(d.t).some(n => step.code.includes(`"${n.id}"`)), 'no layer ids in the payload');
-const applySize = step.code.length;
+async function mcpMode(runner, how) {
+  const tmp = mkdtempSync(join(tmpdir(), 'word-break-test-'));
+  // What Claude Code leaves on disk when a tool result is too long to show.
+  const saveAs = (name, result) => {
+    const f = join(tmp, name);
+    writeFileSync(f, JSON.stringify([{ type: 'text', text: JSON.stringify(result) }]));
+    return f;
+  };
+  // What Claude Code writes to its transcript: one JSON line per message, the tool result as text inside it.
+  const projects = join(tmp, 'projects', '-demo');
+  mkdirSync(projects, { recursive: true });
+  const transcript = result => writeFileSync(join(projects, 's.jsonl'), ['{"type":"user","message":"hi"}',
+    JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', content: [{ type: 'text', text: JSON.stringify(result) }] }] } }),
+    ''].join('\n'));
+  const env = { ...process.env, WORD_BREAK_TRANSCRIPTS: join(tmp, 'projects') };
+  const mcp = runner(env);
+  const printed = out => ({ id: (/^id: (.*)$/m.exec(out) || [])[1], fileKey: /^fileKey: (.*)$/m.exec(out)[1], code: out.slice(out.indexOf('code:\n') + 6).trimEnd() });
 
-// Text typed in Figma after the read, or one miscopied character in the payload: nothing is written.
-const edited = doc();
-edited.t.far.characters += ' ครับ';
-assert.match((await edited.run(step.code)).err, /nothing was written/);
-assert.deepEqual(edited.chars(), { ...TEXTS, far: TEXTS.far + ' ครับ' });
-const rows = /rows"?:"([^"]*)"/.exec(step.code)[1];
-const miscopied = step.code.replace(`"${rows}"`, `"${rows.replace(/[b-y]/, c => String.fromCharCode(c.charCodeAt(0) + 1))}"`);
-assert.notEqual(miscopied, step.code);
-assert.match((await d.run(miscopied)).err, /nothing was written/);
-assert.deepEqual(d.chars(), TEXTS);
+  d = doc();
+  const link = `https://www.figma.com/design/AbCdEfGhIjKlMnOpQrStUv/Demo-file?node-id=${d.login.id.replace(':', '-')}&t=x`;
+  let step = printed(mcp('code', link));
+  assert.equal(step.fileKey, 'AbCdEfGhIjKlMnOpQrStUv');
+  assert.ok(/^[\x20-\x7E\n]*$/.test(step.code), 'code the model copies is plain ASCII');
+  const collectSize = step.code.length;
+  let got = await d.run(step.code);
+  assert.ok(got.wb === 1 && got.n && got.u.length === 5 && got.x.length === 6, 'each distinct text once');
+  assert.deepEqual(d.chars(), TEXTS, 'the first call only reads');
+  transcript(got);
+  const firstId = step.id;
+  step = printed(mcp('seg', firstId));
+  assert.equal(printed(mcp('seg', saveAs('collect.json', got))).code, step.code, 'the same from a file');
+  assert.ok(/^[\x20-\x7E\n]*$/.test(step.code));
+  assert.ok(!Object.values(d.t).some(n => step.code.includes(`"${n.id}"`)), 'no layer ids in the payload');
+  const applySize = step.code.length;
 
-got = await d.run(step.code);
-assert.deepEqual([got.done, got.same, got.font, got.changed, got.failed], [5, 1, 0, 0, 0]);
-assert.deepEqual(got.skip, { hidden: 1, variable: 1, font: 0, lang: 1 });
-assert.deepEqual(d.chars(), broken(), 'the connector skill writes exactly what the bridge skill writes');
+  // Text typed in Figma after the read, or one miscopied character in the payload: nothing is written.
+  const edited = doc();
+  edited.t.far.characters += ' ครับ';
+  assert.match((await edited.run(step.code)).err, /nothing was written/);
+  assert.deepEqual(edited.chars(), { ...TEXTS, far: TEXTS.far + ' ครับ' });
+  const rows = /rows"?:"([^"]*)"/.exec(step.code)[1];
+  const miscopied = step.code.replace(`"${rows}"`, `"${rows.replace(/[b-y]/, c => String.fromCharCode(c.charCodeAt(0) + 1))}"`);
+  assert.notEqual(miscopied, step.code);
+  assert.match((await d.run(miscopied)).err, /nothing was written/);
+  assert.deepEqual(d.chars(), TEXTS);
 
-step = printed(mcp('code', link));
-got = await d.run(step.code);
-assert.notEqual(step.id, firstId);
-assert.match(mcp('seg', step.id), /^ตอบ: หาผลที่ Figma ส่งกลับมาไม่เจอ/, 'an older result is not taken for the new run');
-transcript(got);
-assert.equal(mcp('seg', step.id).trim(), `ตอบ: ตัดคำแล้ว 0 ข้อความ · ถูกอยู่แล้ว 6${SKIPPED} · Login · Demo file`);
-got = await d.run(printed(mcp('code', link, 'restore')).code);
-assert.deepEqual([got.done, got.other], [5, 1]);
-assert.deepEqual(d.chars(), TEXTS);
-assert.match((await d.run(collectCode('k', ['9:9'], 'n'))).err, /no layer has node-id 9:9/);
-assert.equal(printed(mcp('code', 'https://www.figma.com/design/AbCdEfGhIjKlMnOpQrStUv/branch?node-id=1-2')).fileKey, 'AbCdEfGhIjKlMnOpQrStUv', 'a file called branch');
-assert.equal(printed(mcp('code', 'https://www.figma.com/design/AbCdEfGhIjKlMnOpQrStUv/branch/ZyXwVuTsRqPoNmLkJiHgFe/Demo?node-id=1-2')).fileKey, 'ZyXwVuTsRqPoNmLkJiHgFe');
-const big = doc();
-for (const n of Object.values(big.t)) n.characters = n.characters.repeat(900);
-assert.match((await big.run(printed(mcp('code', link)).code)).err, /too much text for one call/);
-assert.match(mcp('code', 'https://www.figma.com/design/AbCdEfGhIjKlMnOpQrStUv/Demo-file'), /^ตอบ: ต้องใช้ลิงก์/);
-assert.match(mcp('seg', join(tmp, 'missing.json')), /^ตอบ: หาผลที่ Figma ส่งกลับมาไม่เจอ/);
-assert.ok(packed({ ...got, u: [], x: [], skip: { hidden: 0, variable: 0, font: 0, lang: 0 } }).line.startsWith('ไม่มีข้อความไทย'));
-assert.ok(restoreCode(['1:1']).length < collectSize + applySize);
-rmSync(tmp, { recursive: true, force: true });
-console.log(`mcp mode: ok (code the model copies: read ${collectSize} characters, write ${applySize - rows.length} + ${rows.length} for this flow)`);
+  got = await d.run(step.code);
+  assert.deepEqual([got.done, got.same, got.font, got.changed, got.failed], [5, 1, 0, 0, 0]);
+  assert.deepEqual(got.skip, { hidden: 1, variable: 1, font: 0, lang: 1 });
+  assert.deepEqual(d.chars(), broken(), 'the connector skill writes exactly what the bridge skill writes');
+
+  step = printed(mcp('code', link));
+  got = await d.run(step.code);
+  assert.notEqual(step.id, firstId);
+  assert.match(mcp('seg', step.id), /^ตอบ: หาผลที่ Figma ส่งกลับมาไม่เจอ/, 'an older result is not taken for the new run');
+  transcript(got);
+  assert.equal(mcp('seg', step.id).trim(), `ตอบ: ตัดคำแล้ว 0 ข้อความ · ถูกอยู่แล้ว 6${SKIPPED} · Login · Demo file`);
+  got = await d.run(printed(mcp('code', link, 'restore')).code);
+  assert.deepEqual([got.done, got.other], [5, 1]);
+  assert.deepEqual(d.chars(), TEXTS);
+  assert.match((await d.run(collectCode('k', ['9:9'], 'n'))).err, /no layer has node-id 9:9/);
+  assert.equal(printed(mcp('code', 'https://www.figma.com/design/AbCdEfGhIjKlMnOpQrStUv/branch?node-id=1-2')).fileKey, 'AbCdEfGhIjKlMnOpQrStUv', 'a file called branch');
+  assert.equal(printed(mcp('code', 'https://www.figma.com/design/AbCdEfGhIjKlMnOpQrStUv/branch/ZyXwVuTsRqPoNmLkJiHgFe/Demo?node-id=1-2')).fileKey, 'ZyXwVuTsRqPoNmLkJiHgFe');
+  const big = doc();
+  for (const n of Object.values(big.t)) n.characters = n.characters.repeat(900);
+  assert.match((await big.run(printed(mcp('code', link)).code)).err, /too much text for one call/);
+  assert.match(mcp('code', 'https://www.figma.com/design/AbCdEfGhIjKlMnOpQrStUv/Demo-file'), /^ตอบ: ต้องใช้ลิงก์/);
+  assert.match(mcp('seg', join(tmp, 'missing.json')), /^ตอบ: หาผลที่ Figma ส่งกลับมาไม่เจอ/);
+  assert.ok(packed({ ...got, u: [], x: [], skip: { hidden: 0, variable: 0, font: 0, lang: 0 } }).line.startsWith('ไม่มีข้อความไทย'));
+  assert.ok(restoreCode(['1:1']).length < collectSize + applySize);
+  rmSync(tmp, { recursive: true, force: true });
+  console.log(`${how}: ok (code the model copies: read ${collectSize} characters, write ${applySize - rows.length} + ${rows.length} for this flow)`);
+}
+await mcpMode(node, 'mcp mode');
+
+// ---- Without Node ----
+if (process.platform !== 'darwin') console.log('no-node: skipped (not macOS)');
+else {
+  const BARE = '/usr/bin:/bin';
+  assert.throws(() => execFileSync('/bin/sh', ['-c', 'command -v node'], { env: { PATH: BARE } }), `node is not on PATH=${BARE}`);
+  const sh = (args, env = {}) => {
+    const r = spawnSync('/bin/sh', [join(scripts, 'word-break.sh'), ...args], { encoding: 'utf8', env: { ...process.env, ...env, PATH: BARE } });
+    assert.deepEqual([r.status, r.stderr], [0, ''], args.join(' '));
+    assert.match(r.stdout, /[^\n]\n$/, 'one newline at the end');
+    return r.stdout;
+  };
+  // mcp.mjs code <link> is word-break.sh mcp <link>, which puts MCP mode before the call and drops ตอบ: from a line.
+  await mcpMode(env => (cmd, ...args) => {
+    if (cmd !== 'code') return sh([cmd, ...args], env);
+    const out = sh(['mcp', ...args], env);
+    return out.startsWith('MCP mode\n') ? out.slice(9) : `ตอบ: ${out}`;
+  }, 'mcp mode without Node');
+
+  const LINK = 'https://www.figma.com/design/K32EOF4rDGbWYnEROB3XoL/TUDKUM?node-id=253-157269';
+  const tmp = mkdtempSync(join(tmpdir(), 'word-break-test-'));
+  // Node as the skill runs once installed: no esbuild nearby (in the repo it names variables differently for
+  // every id), and no figma-console under HOME, so a link goes straight to MCP mode.
+  const away = join(tmp, 'scripts');
+  cpSync(scripts, away, { recursive: true });
+  const exec = promisify(execFile);
+  const unid = out => { const id = /^id: (.*)$/m.exec(out); return id ? out.replaceAll(id[1], 'wb…') : out; };
+  const same = async (args, want, env = {}) => {
+    const ran = exec(process.execPath, [join(away, args[0] === 'seg' ? 'mcp.mjs' : 'word-break.mjs'), ...args], { env: { ...process.env, HOME: tmp, ...env } });
+    const out = sh(args, env);
+    assert.match(out, want, args.join(' '));
+    assert.equal(unid(out), unid((await ran).stdout), args.join(' '));
+  };
+  const f = doc();
+  const result = await f.run(collectCode('K32EOF4rDGbWYnEROB3XoL', [f.login.id], 'wbfixture1'));
+  const file = join(tmp, 'collect.json');
+  writeFileSync(file, JSON.stringify([{ type: 'text', text: JSON.stringify(result) }]));
+  // A subagent's transcript a few folders down, longer than the 2 MiB seg reads from its end, so that read
+  // starts inside a Thai character.
+  const deep = join(tmp, 'projects', '-demo', 'session', 'subagents');
+  mkdirSync(deep, { recursive: true });
+  let end = `"}\n${JSON.stringify({ type: 'user', message: { content: [{ type: 'tool_result', content: [{ type: 'text', text: JSON.stringify(result) }] }] } })}\n`;
+  if ((2 ** 21 - Buffer.byteLength(end)) % 3 === 0) end = ` ${end}`;
+  writeFileSync(join(deep, 'agent-1.jsonl'), `{"type":"user","message":"${'ก'.repeat(2 ** 20)}${end}`);
+  const WRITE = /^fileKey: K32EOF4rDGbWYnEROB3XoL\ndescription: Word break writes/;
+  await Promise.all([
+    same([LINK], /^MCP mode\nid: wb[a-z0-9]+\nfileKey: K32EOF4rDGbWYnEROB3XoL\n/),
+    same([LINK, 'restore'], /^MCP mode\nfileKey: K32EOF4rDGbWYnEROB3XoL\n/),
+    same([LINK, 'dry'], /^dry /),
+    same(['https://www.figma.com/design/K32EOF4rDGbWYnEROB3XoL/TUDKUM'], /^ต้องใช้ลิงก์/),
+    same(['seg', file], WRITE),
+    same(['seg', 'wbfixture1'], WRITE, { WORD_BREAK_TRANSCRIPTS: join(tmp, 'projects') }),
+  ]);
+  console.log('no-node, same as Node: ok');
+
+  const NO_LINK = 'เครื่องนี้ไม่มี Node เลยใช้ได้แค่ลิงก์ Figma · คลิกขวาที่ Section แล้วเลือก Copy link to selection แล้วส่งลิงก์มา หรือติดตั้ง Node 20 ขึ้นไปเพื่อใช้ sel, flow และ page';
+  for (const args of [['sel'], ['flow', 'X'], ['page']]) assert.equal(sh(args), `${NO_LINK}\n`, args.join(' '));
+  console.log('no-node, no link: ok');
+
+  const withNode = { ...process.env, PATH: `${dirname(process.execPath)}:${process.env.PATH}` };
+  const both = (dir, js, args) => Promise.all([
+    exec('/bin/sh', [join(dir, 'word-break.sh'), ...args], { env: withNode }),
+    exec(process.execPath, [join(dir, js), ...args]),
+  ]).then(([a, b]) => assert.equal(unid(a.stdout), unid(b.stdout), args.join(' ')));
+  // In the repo only Node minifies with esbuild, so the same output there shows Node ran.
+  await Promise.all([
+    both(away, 'word-break.mjs', ['mcp', LINK]),
+    both(scripts, 'word-break.mjs', ['mcp', LINK, 'restore']),
+    both(scripts, 'mcp.mjs', ['seg', file]),
+  ]);
+  rmSync(tmp, { recursive: true, force: true });
+  console.log('word-break.sh with Node: ok');
+}

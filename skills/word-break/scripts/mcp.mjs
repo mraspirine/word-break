@@ -10,20 +10,11 @@ import { readFileSync, readdirSync, statSync, openSync, readSync, closeSync } fr
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { selfTest } from './breaks.mjs';
-import { collectCode, restoreCode, packed, target } from './engine.mjs';
+import { collectCode, restoreCode, packed, target, dig } from './engine.mjs';
 
 const [cmd, ...rest] = process.argv.slice(2);
 const answer = line => console.log(`ตอบ: ${line}`);
 const call = (fileKey, description, code, id) => console.log(`${id ? `id: ${id}\n` : ''}fileKey: ${fileKey}\ndescription: ${description}\ncode:\n${code}`);
-
-// A result sits inside a few layers of JSON, some of them JSON inside a string.
-function dig(v, want) {
-  if (typeof v === 'string') { try { return dig(JSON.parse(v), want); } catch { return null; } }
-  if (!v || typeof v !== 'object') return null;
-  if (v.wb === 1 && Array.isArray(v.u) && (!want || v.n === want)) return v;
-  for (const k of Object.keys(v)) { const hit = dig(v[k], want); if (hit) return hit; }
-  return null;
-}
 
 function tail(file, bytes) {
   const fd = openSync(file, 'r'), size = statSync(file).size, buf = Buffer.alloc(Math.min(size, bytes));

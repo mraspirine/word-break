@@ -422,3 +422,12 @@ export function packed(saved) {
   return code.length > 49000 ? { line: `มี ${saved.x.length} layer มากเกินไปสำหรับหนึ่งรอบ · ใช้ลิงก์ของส่วนที่เล็กลง · ไม่ได้เขียนอะไร` } : { code };
 }
 
+// A result sits inside a few layers of JSON, some of them JSON inside a string.
+export function dig(v, want) {
+  if (typeof v === 'string') { try { return dig(JSON.parse(v), want); } catch { return null; } }
+  if (!v || typeof v !== 'object') return null;
+  if (v.wb === 1 && Array.isArray(v.u) && (!want || v.n === want)) return v;
+  for (const k of Object.keys(v)) { const hit = dig(v[k], want); if (hit) return hit; }
+  return null;
+}
+
