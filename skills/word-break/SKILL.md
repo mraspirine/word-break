@@ -1,6 +1,9 @@
 ---
 name: word-break
-description: Break Thai, Burmese and Korean text in Figma at word boundaries with invisible break characters, for the selection, a whole flow (its Section), the page or a Figma link, and take them out again. Use when the user says ตัดคำ, ตัดคำทั้ง flow, เอาตัดคำออก, word break, or wants Thai text in Figma to wrap at whole words.
+description: "Break Thai, Burmese and Korean text in Figma at word boundaries with invisible break characters, for the selection, a whole flow (its Section), the page or a Figma link, and take them out again. Use when the user says ตัดคำ, ตัดคำทั้ง flow, เอาตัดคำออก, word break, or wants Thai text in Figma to wrap at whole words. It returns one finished line for the user: give the user that line word for word as your whole reply, adding nothing."
+context: fork
+agent: word-break:runner
+background: false
 ---
 
 # Word break ตัดคำ
@@ -13,9 +16,11 @@ description: Break Thai, Burmese and Korean text in Figma at word boundaries wit
    - Add `'@<part of the file name>'` only after the printed line asked which file and the user answered. Pass nothing else.
 2. If it printed one line, reply with that line unchanged as your whole answer, and stop.
 3. If it printed `MCP mode` followed by an `id`, a `fileKey`, a `description` and `code`:
-   1. Call `use_figma` with that `fileKey`, `description` and `code`. Copy the code character for character.
-   2. If the result has `err`, say what it says and stop. After `restore`, go to step 4. Otherwise Bash: `sh D/word-break.sh seg <id>`. If it prints a line starting with `ตอบ:`, reply with the rest of that line and stop.
-   3. Call `use_figma` again the same way with what it printed.
-   4. Reply in one line from the numbers in the last result: `ตัดคำแล้ว <done> ข้อความ · ถูกอยู่แล้ว <same> · ข้าม <font + changed + failed + all of skip>`, or for restore `เอาตัวตัดคำออกแล้ว <done> ข้อความ · ข้าม <other> (ไม่ได้ตัดด้วย skill นี้)`, adding `· ยังไม่ครบ สั่งซ้ำเพื่อทำต่อ` when it has `more: true`. If it has `err`, say what it says instead.
+   - a. Call `use_figma` with that `fileKey`, `description` and `code`. Copy the code character for character.
+   - b. If the result has `next`, do a again with the same code, changing only the number after `"from":` to that `next`.
+   - c. Whatever `use_figma` gave (a result, an `err`, or an error such as "An unexpected error occurred"), run Bash: `sh D/word-break.sh seg <id>`. After an error, never call `use_figma` again on your own: seg prints what to call. If it prints a line starting with `pipe:`, run Bash `sh D/word-break.sh seg - <<'WB'`, then every result or error `use_figma` gave in this run, oldest first, each on one line, then `WB` on its own line, and handle what that prints as in c. If it prints any other one line, reply with that line unchanged as your whole answer, and stop.
+   - d. If it printed a `fileKey`, a `description` and `code`, do a and b with them, then go back to c.
+
+Only ever reply with a line the script printed, unchanged: the one line in 2 or in c. Never write counts or explain an error yourself; without such a line you are not done, so go back to c.
 
 Make no other tool call of any kind, except loading `use_figma` for step 3 if it is deferred: no other Figma tool, do not load figma-use, no screenshot, no task list, no wrap-up. The scripts already checked.

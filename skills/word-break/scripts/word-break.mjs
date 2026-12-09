@@ -59,11 +59,11 @@ async function main() {
   const handoff = () => {
     if (dry) return finish('dry ใช้ได้เฉพาะตอนไฟล์เปิด Desktop Bridge อยู่ · ยังไม่ได้แก้ไฟล์');
     const out = execFileSync(process.execPath, [fileURLToPath(new URL('./mcp.mjs', import.meta.url)), 'code', link].concat(restore ? ['restore'] : []), { encoding: 'utf8' }).trim();
-    finish(out.startsWith('ตอบ: ') ? out.slice(5) : `MCP mode\n${out}`);
+    finish(/^id: /.test(out) ? `MCP mode\n${out}` : out);
   };
   if (mcp) return handoff();
   const file = installedServer();
-  if (!file) return to ? handoff() : finish('ไม่เจอ figma-console ในเครื่องนี้ · เปิด Claude ที่ต่อ MCP figma-console ไว้สักครั้ง แล้วสั่งใหม่');
+  if (!file) return to ? handoff() : finish('ไม่เจอ figma-console ในเครื่องนี้ · คลิกขวาที่ Section เลือก Copy link to selection แล้วส่งลิงก์มาแทน');
   const used = (await Promise.all(Array.from({ length: 10 }, (_, i) => listening(BASE + i)))).filter(Boolean).length;
   if (used >= 10) return finish('พอร์ตของ Desktop Bridge เต็มครบ 10 ช่องแล้ว · ปิด Claude session ที่ไม่ได้ใช้ แล้วสั่งใหม่');
 
