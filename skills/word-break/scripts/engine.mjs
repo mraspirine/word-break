@@ -12,7 +12,7 @@ function scanLib(figma) {
   var MARKS = /[\u200B\u2060]/g;
   // Thai, Burmese, Hangul (three blocks).
   var OURS = /[\u0E00-\u0E7F\u1000-\u109F\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/;
-  // Lao, Khmer (two blocks). Figma's dictionary and Node's disagree on these, so the plugin keeps them.
+  // Lao, Khmer (two blocks). Skipped: Node's dictionary for these is not checked on real designs.
   var THEIRS = /[\u0E80-\u0EFF\u1780-\u17FF\u19E0-\u19FF]/;
   var S = {
     Z: '\u200B', W: '\u2060',
@@ -183,14 +183,12 @@ function writeLib(figma, S) {
   };
   // What the layer held before the skill first broke it. Shared plugin data may be refused (the Figma
   // connector, some instance sublayers); restore then falls back to taking the break characters out.
-  // Layers broken before the skill was renamed keep their original under the old key. It is read from
-  // there, and moved to the new key the next time the layer is written.
-  var KEY = 'word_break', OLD = 'tudkum';
+  var KEY = 'word_break';
   var get = function (n, ns) { try { return n.getSharedPluginData(ns, 'original'); } catch (e) { return ''; } };
   var put = function (n, ns, v) { try { n.setSharedPluginData(ns, 'original', v); } catch (e) {} };
-  var original = function (n) { return get(n, KEY) || get(n, OLD); };
+  var original = function (n) { return get(n, KEY); };
   var has = function (s) { return S.strip(s) !== s; };
-  var remember = function (n, v) { put(n, KEY, v); if (get(n, OLD)) put(n, OLD, ''); };
+  var remember = function (n, v) { put(n, KEY, v); };
   var W = {
     undo: function () { try { figma.commitUndo(); } catch (e) {} },
     // A write into an instance can make Figma rebuild other layers of it, the one written too, under new ids:
@@ -364,7 +362,7 @@ async function opCollect(figma, job, S, R) {
     out.u.push(T.one[i]);
     if (T.mix[i]) mix.push(i);
   }
-  if (!out.u.length && i < T.d.length) return { err: 'one text layer holds more text than use_figma can return, break it with the Tudkum plugin' };
+  if (!out.u.length && i < T.d.length) return { err: 'one text layer holds more text than use_figma can return, break it in Bridge mode' };
   if (i < T.d.length) out.next = i;
   out.mix = mix.length ? mix : undefined;
   return out;
@@ -439,10 +437,10 @@ function build(job, op, roots, write) {
 }
 export const SANDBOX = { scanLib, writeLib, rootsHere, rootsById, opFound, opRead, opApply, opRestore, opCollect, opApplyPacked };
 
-// Offsets into text where the plugin would break it, negative for a word joiner.
+// Offsets into text where the skill breaks it, negative for a word joiner.
 const points = text => breakPoints(text).map(p => (p.char === ZWSP ? p.index : -p.index));
 
-// null when the layer already reads the way the plugin would break it.
+// null when the layer already reads the way the skill breaks it.
 export function plan(chars) {
   if (apply(chars) === chars) return null;
   const text = strip(chars);
@@ -488,13 +486,13 @@ const short = (s, n = 40) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 const where = R => `${short(R.label)} · ${short(R.file)}`;
 function why(skip, more = {}, fonts) {
   const parts = [['ซ่อน/ล็อก', skip.hidden], ['ผูก variable', skip.variable], [fonts ? `ฟอนต์ ${fonts.join(', ')} โหลดไม่ได้` : 'ฟอนต์หาย', skip.font],
-    ['โหลดฟอนต์ไม่ได้ เปิดแท็บไฟล์นั้นใน Figma แล้วสั่งซ้ำ', more.font], ['ลาว/เขมร ใช้ปลั๊กอินแทน', skip.lang], ['ข้อความเปลี่ยนระหว่างทำ', more.changed], ['แก้ไม่สำเร็จ', more.failed], ['ไม่ได้ตัดด้วย skill นี้', more.other]].filter(p => p[1]);
+    ['โหลดฟอนต์ไม่ได้ เปิดแท็บไฟล์นั้นใน Figma แล้วสั่งซ้ำ', more.font], ['ลาว/เขมร ยังไม่รองรับ', skip.lang], ['ข้อความเปลี่ยนระหว่างทำ', more.changed], ['แก้ไม่สำเร็จ', more.failed], ['ไม่ได้ตัดด้วย skill นี้', more.other]].filter(p => p[1]);
   const total = parts.reduce((n, p) => n + p[1], 0);
   return total ? ` · ข้าม ${total} (${parts.map(p => `${p[0]} ${p[1]}`).join(', ')})` : '';
 }
 const NOTHING = 'ไม่มีข้อความไทย พม่า หรือเกาหลีให้ตัดคำ';
 // MCP mode runs on Figma's servers, which have none of the fonts installed on the Mac.
-const SERVER = ' · ฟอนต์นี้ไม่มีบนเซิร์ฟเวอร์ Figma ที่โหมด MCP ใช้ ข้อความพวกนี้ใช้ปลั๊กอิน Tudkum ตัดแทน';
+const SERVER = ' · ฟอนต์นี้ไม่มีบนเซิร์ฟเวอร์ Figma ที่โหมด MCP ใช้ ข้อความพวกนี้ใช้โหมด Bridge ตัดแทน';
 
 // ---- Bridge mode ----
 
@@ -736,7 +734,7 @@ function lost(err, done = 0) {
   const id = /no layer has node-id (\S+?),/.exec(err), end = done ? `แก้ไปแล้ว ${done} ข้อความ` : 'ยังไม่ได้แก้ไฟล์';
   if (id) return `ไม่เจอเลเยอร์ตามลิงก์ (node-id ${id[1]}) · คลิกขวาที่ Section เลือก Copy link to selection แล้วส่งลิงก์ใหม่ · ${end}`;
   if (/only Figma Design files/.test(err)) return `ใช้ได้เฉพาะไฟล์ Figma Design · ${end}`;
-  if (/more text than use_figma can return/.test(err)) return `มีเลเยอร์ที่ข้อความยาวเกินกว่าที่โหมด MCP อ่านได้ · ใช้ปลั๊กอิน Tudkum ตัดเลเยอร์นั้นแทน · ${end}`;
+  if (/more text than use_figma can return/.test(err)) return `มีเลเยอร์ที่ข้อความยาวเกินกว่าที่โหมด MCP อ่านได้ · ใช้โหมด Bridge ตัดเลเยอร์นั้นแทน · ${end}`;
   return '';
 }
 
@@ -761,7 +759,7 @@ const READS = 'Word break reads the text layers', WRITES = 'Word break writes br
 // " · ใน Section “Login”": what the scope is, so that the line needs no explaining.
 const KIND = { SECTION: ' Section', FRAME: ' frame', GROUP: ' group', COMPONENT: ' component', COMPONENT_SET: ' component set', INSTANCE: ' instance', TEXT: 'เลเยอร์', PAGE: 'หน้า' };
 const scope = p => ` · ใน${(p.t && p.t.length === 1 && KIND[p.t[0]]) || ''} “${short(p.label, 60)}”`;
-const fontLine = fonts => (fonts ? ` · ฟอนต์ ${fonts.join(', ')} ไม่มีบนเซิร์ฟเวอร์ Figma ที่โหมด MCP ใช้ ข้อความพวกนี้ใช้ปลั๊กอิน Tudkum ตัดแทน` : '');
+const fontLine = fonts => (fonts ? ` · ฟอนต์ ${fonts.join(', ')} ไม่มีบนเซิร์ฟเวอร์ Figma ที่โหมด MCP ใช้ ข้อความพวกนี้ใช้โหมด Bridge ตัดแทน` : '');
 
 // Breaks t already holds, as points() gives them, when each is after the one before it and between two
 // graphemes of the text without them, never between a letter and its marks (ต|้อน). null when t holds none,
@@ -778,7 +776,7 @@ function held(t) {
 
 // The row for distinct text t, '' when its layers are right as they are. mix: other layers hold it with
 // breaks in other places, so they all get the breaks found here. mac: no Node here, and macOS's dictionary
-// keeps some words whole that Node and the plugin split (ของคุณ). Then a text that only one form holds, and
+// keeps some words whole that Node splits (ของคุณ). Then a text that only one form holds, and
 // that already holds every break macOS would place, is right as it is.
 function row(t, mix, mac) {
   const have = mac && !mix && held(t);

@@ -47,7 +47,7 @@ function transcripts(n) {
 
 function main() {
   try { selfTest(); } catch (e) {
-    return answer(`Node ในเครื่องนี้ตัดคำไม่ตรงกับปลั๊กอิน เลยยังไม่ได้แก้ไฟล์ · ${String(e.message).split('\n')[0]}`);
+    return answer(`Node ในเครื่องนี้ตัดคำไม่ผ่านชุดทดสอบของ skill เลยยังไม่ได้แก้ไฟล์ · ${String(e.message).split('\n')[0]}`);
   }
   if (cmd === 'code') {
     const restore = rest.includes('restore'), links = rest.filter(a => a !== 'restore');

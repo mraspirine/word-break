@@ -50,7 +50,7 @@ const listening = port => new Promise(ok => {
 
 async function main() {
   try { selfTest(); } catch (e) {
-    return finish(`Node ในเครื่องนี้ตัดคำไม่ตรงกับปลั๊กอิน เลยยังไม่ได้แก้ไฟล์ · ${String(e.message).split('\n')[0]}`);
+    return finish(`Node ในเครื่องนี้ตัดคำไม่ผ่านชุดทดสอบของ skill เลยยังไม่ได้แก้ไฟล์ · ${String(e.message).split('\n')[0]}`);
   }
   const args = process.argv.slice(2), { name, file: hint, link, mcp, restore, dry } = parse(args);
   const to = link ? target(link) : null;

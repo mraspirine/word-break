@@ -67,7 +67,7 @@ function transcripts(n) {
 function main(argv) {
   const { selfTest, parse, target, collectCode, restoreCode, gather, segText, V } = load();
   try { selfTest(); } catch (e) {
-    return `macOS เครื่องนี้ตัดคำไม่ตรงกับปลั๊กอิน เลยยังไม่ได้แก้ไฟล์ · ติดตั้ง Node 20 ขึ้นไปแล้วสั่งใหม่ · ${String(e.message).split('\n')[0]}`;
+    return `macOS เครื่องนี้ตัดคำไม่ผ่านชุดทดสอบของ skill เลยยังไม่ได้แก้ไฟล์ · ติดตั้ง Node 20 ขึ้นไปแล้วสั่งใหม่ · ${String(e.message).split('\n')[0]}`;
   }
   const call = (fileKey, description, code, id) => `${id ? `id: ${id}\n` : ''}fileKey: ${fileKey}\ndescription: ${description}\ncode:\n${code}`;
   if (argv[0] === 'seg') {
