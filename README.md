@@ -49,7 +49,11 @@ skill จะใช้ตัวตัดคำที่มากับ macOS แ�
 
 3. เปิด session ใหม่ คำสั่งคือ `/word-break`
 
-อัปเดตด้วยการโหลดใหม่แล้ววางทับโฟลเดอร์เดิม
+อัปเดตด้วยการโหลดใหม่ ลบโฟลเดอร์เดิมทิ้ง แล้ววางโฟลเดอร์ใหม่แทน ไฟล์จากรุ่นเก่าจะได้ไม่ค้าง
+
+```bash
+rm -rf ~/.claude/skills/word-break && cp -R ~/Downloads/word-break-main/skills/word-break ~/.claude/skills/
+```
 
 ## ค่าใช้จ่าย
 

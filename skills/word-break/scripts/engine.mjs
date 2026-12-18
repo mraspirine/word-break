@@ -1,11 +1,11 @@
-// Word break skill engine, shared by the skill's two modes: Bridge mode (word-break.mjs) and MCP mode (mcp.mjs).
+// Word break skill engine, shared by the skill's two modes: Bridge mode (bridge.mjs) and MCP mode (mcp.mjs).
 //
-// The functions above "Node side" are sent to Figma as text and run in a plugin sandbox that has no Intl,
+// The functions above "Node side" are sent to Figma as text and run inside Figma. Figma has no Intl,
 // which is why break points are found here in Node. They are ES2017, use no outer variables, and hold only
-// ASCII. build() sends them as esbuild minified them into sandbox.min.mjs, so a machine without esbuild
+// ASCII. build() sends them as esbuild minified them into figma-code.min.mjs, so a machine without esbuild
 // sends the same short code: after changing one, run npm run min (npm test fails until then).
-import { breakPoints, apply, strip, ZWSP, WJ } from './breaks.mjs';
-import { MIN } from './sandbox.min.mjs';
+import { breakPoints, apply, strip, ZWSP, WJ } from './break-rules.mjs';
+import { MIN } from './figma-code.min.mjs';
 
 function scanLib(figma) {
   // Escapes, so the code stays ASCII.
@@ -661,7 +661,7 @@ function errIn(s) {
 // { err } when it gave anything else: an err in its result, or the tool's own error ("An unexpected error
 // occurred", ECONNRESET, "Invalid sessionId"), which holds nothing of the run. With n, text is Claude Code
 // transcripts: a call is a tool_use whose code holds n, and what became of it the tool_result with its id.
-// base: the fileKey, description and code word-break.sh printed for the run's first call, which seg can
+// base: the fileKey, description and code run.sh printed for the run's first call, which seg can
 // print again. Without n, text is what the model piped in (piped).
 export function tries(text, n) {
   if (!n) return { tries: piped(text), base: null };
@@ -763,7 +763,7 @@ const fontLine = fonts => (fonts ? ` · ฟอนต์ ${fonts.join(', ')} ไ�
 
 // Breaks t already holds, as points() gives them, when each is after the one before it and between two
 // graphemes of the text without them, never between a letter and its marks (ต|้อน). null when t holds none,
-// or one elsewhere. Not named graphemes: no-node.js runs this file in one scope with breaks.mjs.
+// or one elsewhere. Not named graphemes: mcp-no-node.js runs this file in one scope with break-rules.mjs.
 const CLUSTERS = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 function held(t) {
   const out = [], ok = new Set([...CLUSTERS.segment(strip(t))].map(g => g.index).filter(Boolean));

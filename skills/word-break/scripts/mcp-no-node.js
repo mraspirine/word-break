@@ -1,6 +1,6 @@
-// Word break ตัดคำ on a Mac without Node: MCP mode only, in macOS's own JavaScriptCore. word-break.sh runs it.
-// Prints what word-break.mjs and mcp.mjs seg print when the file has no Desktop Bridge, from breaks.mjs,
-// sandbox.min.mjs and engine.mjs as they are.
+// Word break ตัดคำ on a Mac without Node: MCP mode only, in macOS's own JavaScriptCore. run.sh runs it.
+// Prints what bridge.mjs and mcp.mjs seg print when the file has no Desktop Bridge, from break-rules.mjs,
+// figma-code.min.mjs and engine.mjs as they are.
 ObjC.import('Foundation');
 
 const fm = $.NSFileManager.defaultManager, env = ObjC.deepUnwrap($.NSProcessInfo.processInfo.environment);
@@ -34,13 +34,13 @@ function URL(s) {
 }
 
 function load() {
-  const self = ObjC.deepUnwrap($.NSProcessInfo.processInfo.arguments).find(a => a.endsWith('no-node.js'));
-  const files = ['breaks.mjs', 'sandbox.min.mjs', 'engine.mjs'].map(f => read(self.slice(0, self.lastIndexOf('/') + 1) + f));
+  const self = ObjC.deepUnwrap($.NSProcessInfo.processInfo.arguments).find(a => a.endsWith('mcp-no-node.js'));
+  const files = ['break-rules.mjs', 'figma-code.min.mjs', 'engine.mjs'].map(f => read(self.slice(0, self.lastIndexOf('/') + 1) + f));
   const src = files.join('\n')
-    .replace(/^import \{[^}]*\} from '\.\/[\w.]+\.mjs';$/gm, '').replace(/^export /gm, '');
+    .replace(/^import \{[^}]*\} from '\.\/[\w.-]+\.mjs';$/gm, '').replace(/^export /gm, '');
   // Any other import is something JavaScriptCore does not have, so stop here instead of where it is used.
   const left = /^\s*(?:import|export)\b.*|^.*\bimport\s*\(.*/m.exec(src);
-  if (left) throw new Error(`no-node.js cannot run "${left[0].trim()}"`);
+  if (left) throw new Error(`mcp-no-node.js cannot run "${left[0].trim()}"`);
   const E = new Function('URL', `'use strict';\n${src}\nreturn { selfTest, parse, target, collectCode, restoreCode, gather, segText, rules };`)(URL);
   // macOS's dictionary, never Node's: a layer Node marked right is read again here, and the other way round.
   E.V = E.rules(files[0], files[2], `mac ${$.NSProcessInfo.processInfo.operatingSystemVersionString.js}`);

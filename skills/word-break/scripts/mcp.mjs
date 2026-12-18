@@ -2,7 +2,7 @@
 // Word break ตัดคำ for Figma, MCP mode: through the Figma connector (use_figma), for when the Desktop Bridge is not open.
 //   node mcp.mjs code '<Figma link>' [restore]   prints the id, the fileKey and the code for the first use_figma call
 //   node mcp.mjs seg <id>                       prints the code for the next call, or the line to answer with
-// The connector's sandbox has no Intl and no network, so Claude carries code in and results back. Claude
+// Code run through the connector has no Intl and no network, so Claude carries code in and results back. Claude
 // reads a big scope in parts, with the same code from a different place. To keep Claude from typing the
 // layer text out again, seg reads every result of the run from Claude Code's own transcripts on disk, found
 // by the id that code printed and put into them, and what became of every use_figma call of the run, so that
@@ -12,11 +12,11 @@
 import { readFileSync, readdirSync, statSync, openSync, readSync, closeSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { selfTest } from './breaks.mjs';
+import { selfTest } from './break-rules.mjs';
 import { collectCode, restoreCode, gather, segText, target, rules } from './engine.mjs';
 
 // The break rules: this skill's own and Node's dictionary. A layer marked right under others is read again.
-const V = rules(...['breaks.mjs', 'engine.mjs'].map(f => readFileSync(new URL(`./${f}`, import.meta.url), 'utf8')), `node ${process.versions.icu} ${process.versions.unicode}`);
+const V = rules(...['break-rules.mjs', 'engine.mjs'].map(f => readFileSync(new URL(`./${f}`, import.meta.url), 'utf8')), `node ${process.versions.icu} ${process.versions.unicode}`);
 
 const [cmd, ...rest] = process.argv.slice(2);
 const answer = line => console.log(line);

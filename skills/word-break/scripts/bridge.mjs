@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Word break ตัดคำ for Figma, Bridge mode.
-//   node word-break.mjs [sel|flow|page|'Figma link'] ['Section name'] [restore] [dry] [mcp] ['@part of a file name']
+//   node bridge.mjs [sel|flow|page|'Figma link'] ['Section name'] [restore] [dry] [mcp] ['@part of a file name']
 // Starts the figma-console server already installed on this Mac as a child process. The Figma Desktop
 // Bridge plugin finds it within seconds, and layer text travels between Figma and this script only, so
 // none of it reaches the model. Prints one line and exits 0.
@@ -10,7 +10,7 @@ import { readdirSync, readFileSync, existsSync, mkdtempSync, rmSync } from 'node
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import net from 'node:net';
-import { selfTest } from './breaks.mjs';
+import { selfTest } from './break-rules.mjs';
 import { wordBreak, parse, findCode, target } from './engine.mjs';
 
 const WAIT = 25000;     // ms to wait for the first Bridge
