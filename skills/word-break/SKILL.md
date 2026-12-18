@@ -2,7 +2,6 @@
 name: word-break
 description: "Break Thai, Burmese and Korean text in Figma at word boundaries with invisible break characters, for the selection, a whole flow (its Section), the page or a Figma link, and take them out again. Use when the user says ตัดคำ, ตัดคำทั้ง flow, เอาตัดคำออก, word break, or wants Thai text in Figma to wrap at whole words. It returns one finished line for the user: give the user that line word for word as your whole reply, adding nothing."
 context: fork
-agent: word-break:runner
 background: false
 ---
 

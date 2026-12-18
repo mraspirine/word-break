@@ -39,27 +39,22 @@ skill จะใช้ตัวตัดคำที่มากับ macOS แ�
 
 ## ติดตั้ง
 
-เลือกแบบเดียวพอ ถ้าลงทั้งสองแบบ Claude Code จะใช้แบบ copy
+1. โหลด zip จากหน้านี้ (ปุ่ม Code แล้วเลือก Download ZIP) หรือใช้ไฟล์ zip ที่มีคนส่งมาให้ แล้วแตกไฟล์
+2. วางโฟลเดอร์ `word-break` ที่มี `SKILL.md` อยู่ข้างใน ไว้ที่ `~/.claude/skills/word-break`
+   ถ้าโหลดจาก GitHub ไว้ใน Downloads ใช้คำสั่งนี้ใน Terminal ได้เลย
 
-**แบบ plugin** พิมพ์ใน Claude Code
+   ```bash
+   mkdir -p ~/.claude/skills && cp -R ~/Downloads/word-break-main/skills/word-break ~/.claude/skills/
+   ```
 
-```text
-/plugin marketplace add mraspirine/word-break
-/plugin install word-break@word-break
-```
+3. เปิด session ใหม่ คำสั่งคือ `/word-break`
 
-ลงแบบนี้ คำสั่งอาจเป็น `/word-break:word-break` แทน และ skill จะทำในแชตย่อยแบบเบา (`agents/runner.md`)
-ที่มีแค่เครื่องมือที่ต้องใช้
+อัปเดตด้วยการโหลดใหม่แล้ววางทับโฟลเดอร์เดิม
 
-**แบบ copy โฟลเดอร์** วาง `skills/word-break` ไว้ที่ `~/.claude/skills/word-break` แล้วเปิด session ใหม่
-คำสั่งจะเป็น `/word-break` แบบนี้ไม่มีแชตย่อยแบบเบา Claude Code ใช้แชตย่อยทั่วไปแทน ผลเหมือนกันแต่จ่ายเพิ่มนิดหน่อย
+ถ้าเคยลงแบบ plugin ไว้ (รุ่น 1.2.1 ลงมา) ให้ถอนออกก่อน ไม่อย่างนั้นจะมีสองตัว
 
-**ไม่ใช้ git** โหลด zip จากหน้านี้ (ปุ่ม Code แล้วเลือก Download ZIP) หรือใช้ไฟล์ zip ที่มีคนส่งมาให้ แตกไฟล์แล้วจะได้โฟลเดอร์
-`word-break` (โหลดจาก GitHub จะชื่อ `word-break-main`) จากนั้นลงได้ทั้งสองแบบเหมือนข้างบน แบบ plugin ให้ใส่ path ของโฟลเดอร์นั้นแทน
-
-```text
-/plugin marketplace add ~/Downloads/word-break
-/plugin install word-break@word-break
+```bash
+claude plugin uninstall word-break@word-break && claude plugin marketplace remove word-break
 ```
 
 ## ค่าใช้จ่าย
@@ -69,7 +64,7 @@ skill แยกไปทำในแชตย่อยของตัวเอ�
 skill ไม่ได้บังคับโมเดล แชตย่อยใช้โมเดลเดียวกับแชตที่สั่ง เราลองกับ Haiku ซึ่งถูกสุดแล้ว ตัดได้ถูกครบ
 อยากจ่ายน้อยก็เลือก Haiku ในแชตก่อนสั่ง เช่นพิมพ์ `/model haiku`
 
-บน Haiku หนึ่งรอบไม่ถึงบาท โหมด Bridge ราว 0.1 บาท โหมด MCP ราว 0.2–0.8 บาท (Section ใหญ่ที่ตัดครั้งแรกแพงสุด) ส่วน Sonnet ราว 6 บาท Opus ราว 13 บาท
+บน Haiku หนึ่งรอบไม่ถึงบาท โหมด Bridge ราว 0.2 บาท โหมด MCP ราว 0.3–0.9 บาท (Section ใหญ่ที่ตัดครั้งแรกแพงสุด) ส่วน Sonnet ราว 6 บาท Opus ราว 13 บาท
 ตัวเลขนี้วัดในแชตที่มี connector น้อย ถ้าแชตมี connector หรือ skill เยอะ แชตย่อยเริ่มต้นใหญ่ขึ้นและจ่ายเพิ่ม
 ให้ AI ตัดเองโดยไม่ใช้ skill แพงกว่าหลายเท่าและตัดผิดบ่อย
 
@@ -82,7 +77,6 @@ skill ไม่ได้บังคับโมเดล แชตย่อย�
 จ่ายน้อยลงได้อีก
 
 - พิมพ์ `/word-break` แทนการพิมพ์เป็นประโยค แชตหลักจะไม่ต้องเรียกโมเดลเลย
-- ลงแบบ plugin ถูกกว่าแบบ copy โฟลเดอร์ราว 0.1 บาทต่อรอบบน Haiku
 - โหมด MCP ส่งลิงก์เฉพาะ Section หรือ frame ที่จะตัด (คลิกขวา แล้วเลือก Copy link to selection) ไม่ใช่ลิงก์ทั้งหน้า
 
 ## ยังทำไม่ได้
